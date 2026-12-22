@@ -1,34 +1,25 @@
-# Meher AI — Android Starter (Milestone 0)
+# Meher AI — Milestone 1
 
-This is the initial native Android project foundation for phone-first development.
+This update adds a local-first chat foundation.
 
-## Included
-- Kotlin + Jetpack Compose
-- Dark premium starter UI
-- Bottom navigation shell: Home, Chat, Create, Planner, Settings
-- Placeholder module screens
-- GitHub Actions workflow to build a debug APK in the cloud
-- No provider API keys and no live AI integration yet
+## New in 0.2.0
+- Internet permission declared for upcoming secure AI requests (no network calls are made yet).
+- Room database stores chat messages locally on the device.
+- Chat screen supports sending and viewing saved local messages.
+- Start chat quick action opens the Chat tab.
+- API keys are not included; no AI provider is connected yet.
 
-## Build from an Android phone using GitHub
-1. Create a new GitHub repository named `meher-ai-android`.
-2. Upload the contents of this ZIP to the repository root (not the ZIP itself).
-3. Open the repository's **Actions** tab.
-4. Select **Android debug APK** and tap **Run workflow** (or push to `main`).
-5. Wait for the workflow to finish.
-6. Open the completed workflow run and download the `meher-ai-debug-apk` artifact.
-7. Extract the artifact ZIP and install `app-debug.apk` on your phone. Allow installation from that source if Android asks.
+## Apply to your GitHub repository
+1. Download and extract this ZIP.
+2. Open your `Meher-ai-android` repository.
+3. Replace the matching project files with the files from this folder. Keep the folder structure.
+4. Commit the changes to `main`.
+5. Open Actions and check the `Android debug APK` workflow.
+6. Download the artifact named `meher-ai-milestone-1-apk` after a green build.
 
 ## Important
-- This is a starter source project, not a prebuilt APK.
-- AI providers, Supabase, Room database and permissions are intentionally not wired yet.
-- Do not paste API keys into source files or GitHub commits.
-- `minSdk 26` is a provisional baseline; validate the actual supported-device list before release.
-- If the Gradle/Android plugin versions become incompatible, update them together and rerun the workflow.
-
-## Downloads
-
-Both source ZIPs are in [`_source/`](_source/) so they can be downloaded directly from GitHub on a phone:
-
-- `_source/Meher_AI_Android_Starter.zip` - this starter project
-- `_source/Meher_AI_Complete_Blueprint.zip` - the full Meher AI blueprint
+- This milestone is a local chat prototype, not an AI chatbot yet.
+- Messages are stored in the app's local Room database.
+- No Supabase connection or Gemini/Groq API key is present.
+- Internet permission alone does not send data anywhere.
+- Do not put API keys in Kotlin source, app config, or the APK.
