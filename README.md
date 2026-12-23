@@ -1,25 +1,32 @@
-# Meher AI — Milestone 1
+# Meher AI — v0.3.0 Foundation Update
 
-This update adds a local-first chat foundation.
+This update builds on the v0.2.0 local-first project. The existing Room database and `chat_messages` schema are preserved.
 
-## New in 0.2.0
-- Internet permission declared for upcoming secure AI requests (no network calls are made yet).
-- Room database stores chat messages locally on the device.
-- Chat screen supports sending and viewing saved local messages.
-- Start chat quick action opens the Chat tab.
-- API keys are not included; no AI provider is connected yet.
+## Included
+- Five bottom tabs: HOME, CHAT, HISTORY, FUNCTION, SETTING.
+- Existing local chat remains connected to the same Room database.
+- History tab displays saved messages and supports local text search.
+- Settings sections: Your Profile, Your Assistant, Connections, Voice & Language, Chats & Memory, App Settings, About.
+- Profile name and bio save locally.
+- Assistant name, personality preset/custom instructions and preferred language save locally.
+- Voice speed and preferred voice language save locally.
+- Connections clearly reports that providers are not connected; API-key entry is intentionally not enabled until secure storage is implemented.
 
-## Apply to your GitHub repository
-1. Download and extract this ZIP.
-2. Open your `Meher-ai-android` repository.
-3. Replace the matching project files with the files from this folder. Keep the folder structure.
-4. Commit the changes to `main`.
-5. Open Actions and check the `Android debug APK` workflow.
-6. Download the artifact named `meher-ai-milestone-1-apk` after a green build.
+## Not yet connected
+- Gemini/Gemini Live and Groq network calls.
+- Secure API-key storage and connection tests.
+- Full Function modules, voice calling, image understanding, smart memory, reminders, SOS and phone controls.
+- Separate named chat threads and voice transcripts.
 
-## Important
-- This milestone is a local chat prototype, not an AI chatbot yet.
-- Messages are stored in the app's local Room database.
-- No Supabase connection or Gemini/Groq API key is present.
-- Internet permission alone does not send data anywhere.
-- Do not put API keys in Kotlin source, app config, or the APK.
+## Build on GitHub from Android
+1. Extract this ZIP.
+2. In your `Meher-ai-android` repository, replace the matching files with this project's files, preserving folders.
+3. Commit and push to `main`.
+4. Open GitHub Actions and wait for **Android debug APK** to finish.
+5. Download artifact **meher-ai-v0.3.0-apk**.
+
+## Data safety
+- The Room database entity and database version are unchanged; existing local messages should remain compatible.
+- Profile and preference values are stored locally using Android SharedPreferences in this foundation build.
+- Do not enter API keys in this build: encrypted API-key storage is not implemented yet.
+- No AI provider requests are made.
