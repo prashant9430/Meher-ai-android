@@ -5,6 +5,24 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -29,6 +48,7 @@ import com.meherai.app.data.ChatMessage
 import com.meherai.app.data.ChatMessageDao
 import com.meherai.app.data.MeherDatabase
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF090B14)
 private val Panel = Color(0xFF151A2A)
@@ -46,11 +66,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MeherApp(dao: ChatMessageDao, context: Context) {
     var selected by remember { mutableStateOf("HOME") }
+    var splashVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        // Room is already opened by MainActivity. Keep the branded intro brief,
+        // then reveal the app instead of leaving users on an endless fake loader.
+        delay(2450)
+        splashVisible = false
+    }
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = Gold,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
     )) {
-        Scaffold(
+        if (splashVisible) {
+            CosmicSplashScreen()
+        } else Scaffold(
             containerColor = Ink,
             bottomBar = {
                 NavigationBar(containerColor = Panel) {
@@ -62,10 +91,16 @@ fun MeherApp(dao: ChatMessageDao, context: Context) {
                         Triple("SETTING", Icons.Default.Settings, "Setting")
                     )
                     tabs.forEach { (key, icon, label) ->
+                        val isSelected = selected == key
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.16f else 1f,
+                            animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+                            label = "tabIconScale"
+                        )
                         NavigationBarItem(
-                            selected = selected == key,
+                            selected = isSelected,
                             onClick = { selected = key },
-                            icon = { Icon(icon, contentDescription = label) },
+                            icon = { Icon(icon, contentDescription = label, modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }) },
                             label = { Text(label, fontSize = 10.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Gold, selectedTextColor = Gold,
@@ -89,6 +124,98 @@ fun MeherApp(dao: ChatMessageDao, context: Context) {
 }
 
 @Composable
+private fun CosmicSplashScreen() {
+    val motion = rememberInfiniteTransition(label = "splashMotion")
+    val floatY by motion.animateFloat(
+        initialValue = -7f, targetValue = 7f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "characterFloat"
+    )
+    val glow by motion.animateFloat(
+        initialValue = 0.22f, targetValue = 0.62f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "characterGlow"
+    )
+    val ringRotation by motion.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "ringRotation"
+    )
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 1f, animationSpec = tween(2250, easing = FastOutSlowInEasing), label = "splashProgress"
+    )
+
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF080714), Color(0xFF17102D), Color(0xFF080914)))
+        )
+    ) {
+        // Soft cosmic light fields behind the character.
+        Box(Modifier.align(Alignment.Center).size(330.dp).background(
+            Brush.radialGradient(listOf(Color(0x665D2DAD).copy(alpha = glow), Color.Transparent)), CircleShape
+        ))
+        Box(Modifier.align(Alignment.Center).size(292.dp).graphicsLayer { rotationZ = ringRotation }
+            .border(1.dp, Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF8A4DFF), Gold, Color.Transparent)), CircleShape))
+        Box(Modifier.align(Alignment.Center).size(316.dp).graphicsLayer { rotationZ = -ringRotation * 0.55f }
+            .border(1.dp, Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF3B8DFF), Color(0xFFB65CFF), Color.Transparent)), CircleShape))
+
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("MEHER AI", color = Gold, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("YOUR SMART AI COMPANION", color = Color(0xFFD8CDEB), fontSize = 10.sp, letterSpacing = 2.2.sp)
+                Spacer(Modifier.height(13.dp))
+                Box(Modifier.width(92.dp).height(2.dp).background(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Gold, Color(0xFF9A62FF), Color.Transparent)), RoundedCornerShape(50)
+                ))
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(286.dp).background(Color(0x225E39A8), CircleShape))
+                    Image(
+                        painter = painterResource(id = R.drawable.meher_splash_girl),
+                        contentDescription = "Meher AI character",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(width = 252.dp, height = 326.dp)
+                            .offset(y = floatY.dp)
+                            .graphicsLayer { shadowElevation = 28f; shape = RoundedCornerShape(34.dp); clip = true }
+                            .border(1.5.dp, Brush.linearGradient(listOf(Gold, Color(0xFF9C62FF), Color(0xFF4A9DFF))), RoundedCornerShape(34.dp))
+                    )
+                    Box(Modifier.align(Alignment.BottomCenter).offset(y = 16.dp).width(188.dp).height(18.dp)
+                        .background(Color(0x665D2DAD).copy(alpha = glow), RoundedCornerShape(50)))
+                }
+                Spacer(Modifier.height(25.dp))
+                Text("Hello, I'm Meher", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(5.dp))
+                Text("A little magic, just for your day.", color = Color(0xFFBDB5D0), fontSize = 13.sp)
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp), color = Gold, strokeWidth = 2.5.dp,
+                        trackColor = Color(0xFF38294F)
+                    )
+                    Text("Preparing your AI world…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.height(17.dp))
+                Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFF332447))) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight()
+                        .background(Brush.horizontalGradient(listOf(Gold, Color(0xFFFFDCA0), Color(0xFF9C62FF))), RoundedCornerShape(50)))
+                }
+                Spacer(Modifier.height(17.dp))
+                Text("DREAM  •  CHAT  •  CREATE  •  EXPLORE", color = Color(0xFF9E93B7), fontSize = 9.sp, letterSpacing = 1.5.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: () -> Unit) {
     LazyColumn(
         modifier = modifier.fillMaxSize()
@@ -98,12 +225,28 @@ private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: 
         verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
         item {
+            AnimatedVisibility(visible = true, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { -it / 4 }, animationSpec = tween(500))) {
+                Column {
             Text("MEHER AI", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(Modifier.height(9.dp))
             Text("Hello, welcome back.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
             Text("Your personal AI space.", color = Muted, fontSize = 14.sp)
+                }
+            }
         }
         item {
+            val pulse = rememberInfiniteTransition(label = "meherOrbPulse")
+            val orbScale by pulse.animateFloat(
+                initialValue = 0.94f, targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "orbScale"
+            )
+            val glowAlpha by pulse.animateFloat(
+                initialValue = 0.20f, targetValue = 0.55f,
+                animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "orbGlow"
+            )
+            AnimatedVisibility(visible = true, enter = fadeIn(tween(700)) + slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(650))) {
             Box(
                 Modifier.fillMaxWidth().height(185.dp).background(
                     Brush.linearGradient(listOf(Color(0xFF34304A), Color(0xFF171D31), Color(0xFF242034))),
@@ -111,13 +254,17 @@ private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: 
                 ), contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(76.dp).background(Color(0x33E8C477), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(35.dp))
+                    Box(Modifier.size(92.dp).graphicsLayer { scaleX = orbScale; scaleY = orbScale }) {
+                        Box(Modifier.fillMaxSize().background(Gold.copy(alpha = glowAlpha * 0.22f), RoundedCornerShape(50)))
+                        Box(Modifier.align(Alignment.Center).size(76.dp).background(Color(0x33E8C477), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(35.dp))
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     Text("Meher", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                     Text("Ready when you are", color = Muted, fontSize = 13.sp)
                 }
+            }
             }
         }
         item {
@@ -143,7 +290,7 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun QuickAction(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.height(56.dp), shape = RoundedCornerShape(16.dp),
+    OutlinedButton(onClick = onClick, modifier = modifier.height(56.dp).animateContentSize(), shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
         Icon(icon, null, tint = Gold); Spacer(Modifier.width(6.dp)); Text(title, fontSize = 11.sp)
     }
@@ -250,6 +397,9 @@ private fun FunctionScreen(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
         }
         items(functionNames) { (name, desc) ->
+            var shown by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { shown = true }
+            AnimatedVisibility(visible = shown, enter = fadeIn(tween(350)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(350))) {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -261,6 +411,7 @@ private fun FunctionScreen(modifier: Modifier = Modifier) {
                     }
                     Text("Planned", color = Muted, fontSize = 10.sp)
                 }
+            }
             }
         }
         item { Text("These module entries are the agreed navigation structure; their data and actions will be implemented in the next feature pass.", color = Muted, fontSize = 11.sp) }
@@ -289,6 +440,9 @@ private fun SettingsScreen(context: Context, modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(8.dp))
             }
             items(sections) { (name, desc) ->
+                var shown by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { shown = true }
+                AnimatedVisibility(visible = shown, enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 6 }, animationSpec = tween(300))) {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().clickable { section = name }) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -298,6 +452,7 @@ private fun SettingsScreen(context: Context, modifier: Modifier = Modifier) {
                         }
                         Icon(Icons.Default.ChevronRight, null, tint = Gold)
                     }
+                }
                 }
             }
         }
@@ -469,7 +624,7 @@ private fun InfoSettings(text: String) {
 
 @Composable
 private fun InfoCard(title: String, subtitle: String) {
-    Card(modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+    Card(modifier = Modifier.fillMaxWidth().padding(top = 7.dp).animateContentSize(),
         colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(15.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
