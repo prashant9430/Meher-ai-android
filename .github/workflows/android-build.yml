@@ -29,13 +29,13 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: meher-ai-v0.3.0-apk
+          name: meher-ai-v0.3.3-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Attach APK to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v0.3.0 >/dev/null 2>&1 || gh release create v0.3.0 \
-            --title "Meher AI v0.3.0 (Foundation Update)" \
-            --notes "Foundation update: five-tab navigation, local chat history, and locally saved profile/assistant/voice preferences. AI providers and function modules are not connected yet."
-          gh release upload v0.3.0 app/build/outputs/apk/debug/app-debug.apk --clobber
+          gh release view v0.3.3 >/dev/null 2>&1 || gh release create v0.3.3 \
+            --title "Meher AI v0.3.3 (Cosmic Splash Update)" \
+            --notes "Cosmic animated splash screen with user-selected character artwork, glowing rings, loading spinner and progress animation. Existing local chat and settings preserved."
+          gh release upload v0.3.3 app/build/outputs/apk/debug/app-debug.apk --clobber
