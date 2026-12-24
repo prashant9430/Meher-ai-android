@@ -27,6 +27,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,12 +42,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meherai.app.ai.ChatEngine
 import com.meherai.app.data.ChatMessage
 import com.meherai.app.data.ChatMessageDao
 import com.meherai.app.data.MeherDatabase
+import com.meherai.app.settings.MeherSettings
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -65,6 +70,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MeherApp(dao: ChatMessageDao, context: Context) {
+    val settings = remember { MeherSettings(context) }
+    val engine = remember { ChatEngine(dao, settings) }
     var selected by remember { mutableStateOf("HOME") }
     var splashVisible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
@@ -113,11 +120,11 @@ fun MeherApp(dao: ChatMessageDao, context: Context) {
             }
         ) { padding ->
             when (selected) {
-                "HOME" -> HomeScreen(Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" })
-                "CHAT" -> ChatScreen(dao, Modifier.padding(padding))
+                "HOME" -> HomeScreen(Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" }, settings.hasGroqKey())
+                "CHAT" -> ChatScreen(dao, engine, Modifier.padding(padding), { selected = "SETTING" })
                 "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
                 "FUNCTION" -> FunctionScreen(Modifier.padding(padding))
-                "SETTING" -> SettingsScreen(context, Modifier.padding(padding))
+                "SETTING" -> SettingsScreen(context, settings, engine, Modifier.padding(padding))
             }
         }
     }
@@ -216,7 +223,7 @@ private fun CosmicSplashScreen() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: () -> Unit) {
+private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: () -> Unit, aiConnected: Boolean = false) {
     LazyColumn(
         modifier = modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF15182A), Ink, Ink)))
@@ -279,7 +286,13 @@ private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: 
             InfoCard("Daily Planner", "Tasks, reminders and daily notes")
             InfoCard("Memory", "Your saved preferences and important details")
         }
-        item { Text("Local chat and history are active. AI provider connection is not enabled yet.", color = Muted, fontSize = 11.sp) }
+        item {
+            Text(
+                if (aiConnected) "AI ready · Groq connected. Chat tab me baat karein."
+                else "AI reply band hai. Settings > Connections me apni free Groq key daalein.",
+                color = if (aiConnected) Gold else Muted, fontSize = 11.sp
+            )
+        }
     }
 }
 
@@ -297,32 +310,138 @@ private fun QuickAction(title: String, icon: androidx.compose.ui.graphics.vector
 }
 
 @Composable
-private fun ChatScreen(dao: ChatMessageDao, modifier: Modifier = Modifier) {
+private fun ChatScreen(
+    dao: ChatMessageDao,
+    engine: ChatEngine,
+    modifier: Modifier = Modifier,
+    openConnections: () -> Unit
+) {
     val messages by dao.observeAll().collectAsState(initial = emptyList())
+    val sending by engine.sending.collectAsState()
+    val error by engine.error.collectAsState()
     var draft by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(modifier.fillMaxSize().background(Ink).padding(16.dp)) {
+    val listState = rememberLazyListState()
+
+    fun submit() {
+        val value = draft.trim()
+        if (value.isEmpty() || sending) return
+        draft = ""
+        scope.launch { engine.send(value) }
+    }
+
+    LaunchedEffect(messages.size, sending) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    }
+
+    Column(modifier.fillMaxSize().background(Ink).padding(horizontal = 16.dp).imePadding()) {
+        Spacer(Modifier.height(16.dp))
         Text("Meher Chat", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Your messages are saved on this phone. AI connection is the next integration step.", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(12.dp))
-        MessageList(messages, Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        if (messages.isEmpty() && !sending) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("Apni pehli baat likhein.", color = Muted)
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                items(messages, key = { it.id }) { message -> MessageBubble(message) }
+                if (sending) item(key = "typing") { TypingBubble() }
+            }
+        }
+        val currentError = error
+        if (currentError != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2028)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(currentError, color = Color(0xFFFFDCDC), fontSize = 12.sp)
+                    Row {
+                        TextButton(onClick = { engine.clearError() }) {
+                            Text("Theek hai", color = Gold, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = openConnections) {
+                            Text("Settings kholen", color = Gold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
             OutlinedTextField(
-                value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f),
-                placeholder = { Text("Write a message…", color = Muted) }, singleLine = true,
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Write a message…", color = Muted) },
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = {
-                    val value = draft.trim()
-                    if (value.isNotEmpty()) { scope.launch { dao.insert(ChatMessage(text = value, sender = "user")) }; draft = "" }
-                }),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Gold, unfocusedBorderColor = Muted,
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                keyboardActions = KeyboardActions(onSend = { submit() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Gold, unfocusedBorderColor = Muted,
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                )
             )
             Spacer(Modifier.width(6.dp))
-            IconButton(onClick = {
-                val value = draft.trim()
-                if (value.isNotEmpty()) { scope.launch { dao.insert(ChatMessage(text = value, sender = "user")) }; draft = "" }
-            }) { Icon(Icons.Default.Send, "Send", tint = Gold) }
+            IconButton(onClick = { submit() }, enabled = !sending) {
+                Icon(Icons.Default.Send, "Send", tint = if (sending) Muted else Gold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageBubble(message: ChatMessage) {
+    val isUser = message.sender == "user"
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
+        Surface(
+            color = if (isUser) Color(0xFF34304A) else Panel,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.widthIn(max = 300.dp)
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(message.text, color = Color.White)
+                Text(if (isUser) "You" else "Meher", color = Muted, fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypingBubble() {
+    val motion = rememberInfiniteTransition(label = "typingDots")
+    val first by motion.animateFloat(
+        initialValue = 0.25f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "dot1"
+    )
+    val second by motion.animateFloat(
+        initialValue = 0.25f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(600, delayMillis = 150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "dot2"
+    )
+    val third by motion.animateFloat(
+        initialValue = 0.25f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(600, delayMillis = 300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "dot3"
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.padding(horizontal = 2.dp).size(7.dp).background(Gold.copy(alpha = first), CircleShape))
+                Box(Modifier.padding(horizontal = 2.dp).size(7.dp).background(Gold.copy(alpha = second), CircleShape))
+                Box(Modifier.padding(horizontal = 2.dp).size(7.dp).background(Gold.copy(alpha = third), CircleShape))
+            }
         }
     }
 }
@@ -419,7 +538,7 @@ private fun FunctionScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(context: Context, modifier: Modifier = Modifier) {
+private fun SettingsScreen(context: Context, settings: MeherSettings, engine: ChatEngine, modifier: Modifier = Modifier) {
     val prefs = remember { context.getSharedPreferences("meher_settings", Context.MODE_PRIVATE) }
     var section by remember { mutableStateOf<String?>(null) }
     val sections = listOf(
@@ -466,11 +585,11 @@ private fun SettingsScreen(context: Context, modifier: Modifier = Modifier) {
             when (section) {
                 "Your Profile" -> ProfileSettings(prefs)
                 "Your Assistant" -> AssistantSettings(prefs)
-                "Connections" -> ConnectionsSettings()
+                "Connections" -> ConnectionsSettings(engine, settings)
                 "Voice & Language" -> VoiceSettings(prefs)
                 "Chats & Memory" -> InfoSettings("Chat history is stored locally in Room. The History tab currently lists saved messages. Editable smart memories and voice transcripts are not implemented yet.")
                 "App Settings" -> InfoSettings("Look & Feel, themes, orb and character selection, motion controls, voice keyboard, broadcast rooms and phone-control permissions are scheduled for implementation. No system controls or overlays are active in this build.")
-                "About" -> InfoSettings("Meher AI · Version 0.3.1 foundation. Local-first prototype. AI providers are not connected. Your current messages remain stored on this device.")
+                "About" -> InfoSettings("Meher AI · Version 0.4.0. Text chat ab Groq AI se chalta hai. Chat history, profile aur settings is phone me hi save hote hain; sirf aapke messages aur Meher ke jawab Groq ko jaate hain. API keys aapke phone me save hoti hain aur repo me kabhi nahi jaati.")
             }
         }
     }
@@ -584,12 +703,137 @@ private fun AssistantSettings(prefs: android.content.SharedPreferences) {
 }
 
 @Composable
-private fun ConnectionsSettings() {
+private fun ConnectionsSettings(engine: ChatEngine, settings: MeherSettings) {
+    var groqKey by remember { mutableStateOf(settings.groqKey) }
+    var geminiKey by remember { mutableStateOf(settings.geminiKey) }
+    var model by remember { mutableStateOf(settings.groqModel) }
+    var revealKey by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var modelMenu by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var statusOk by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InfoCard("Gemini · Voice", "Gemini Live will be used for real-time voice conversations.")
-        InfoCard("Groq · Text chat", "Groq will be used for text conversations. Multiple user keys and rotation are planned.")
-        Text("API keys are not stored or transmitted by this build. Secure local key storage and connection testing must be added before enabling key entry.", color = Muted, fontSize = 12.sp)
-        Text("Status: Not connected", color = Gold, fontWeight = FontWeight.SemiBold)
+        InfoCard("Groq · Text chat", "Free Groq key se Meher ke text jawab chalte hain.")
+
+        OutlinedTextField(
+            value = groqKey,
+            onValueChange = { groqKey = it; status = "" },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Groq API key") },
+            singleLine = true,
+            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                IconButton(onClick = { revealKey = !revealKey }) {
+                    Icon(
+                        if (revealKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = "Show or hide key",
+                        tint = Muted
+                    )
+                }
+            }
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = {
+                    settings.groqKey = groqKey
+                    groqKey = settings.groqKey
+                    statusOk = settings.hasGroqKey()
+                    status = if (settings.hasGroqKey()) "Key save ho gayi. Ab Chat tab me baat karein."
+                    else "Key khali hai."
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+            ) { Text("Save key") }
+
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        testing = true
+                        val result = engine.testConnection(groqKey)
+                        statusOk = result.contains("theek hai")
+                        status = result
+                        testing = false
+                    }
+                },
+                enabled = !testing
+            ) {
+                if (testing) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Gold, strokeWidth = 2.dp)
+                } else {
+                    Text("Test connection", color = Color.White)
+                }
+            }
+        }
+
+        Text("Model", color = Gold, fontWeight = FontWeight.SemiBold)
+        Box {
+            OutlinedButton(onClick = { modelMenu = true }) {
+                Text(model, color = Color.White, fontSize = 12.sp)
+                Icon(Icons.Default.ArrowDropDown, null, tint = Gold)
+            }
+            DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                MeherSettings.GROQ_MODELS.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option, fontSize = 13.sp) },
+                        onClick = {
+                            model = option
+                            settings.groqModel = option
+                            modelMenu = false
+                            statusOk = true
+                            status = "Model set: $option"
+                        }
+                    )
+                }
+            }
+        }
+
+        if (status.isNotBlank()) {
+            Text(status, color = if (statusOk) Gold else Color(0xFFFFB4B4), fontSize = 12.sp)
+        }
+
+        Spacer(Modifier.height(4.dp))
+        InfoCard("Gemini · Voice", "Voice baat ke liye Gemini key. Voice agle phase me chalu hoga.")
+        OutlinedTextField(
+            value = geminiKey,
+            onValueChange = { geminiKey = it; status = "" },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Gemini API key") },
+            singleLine = true,
+            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    settings.geminiKey = geminiKey
+                    geminiKey = settings.geminiKey
+                    statusOk = true
+                    status = "Gemini key save ho gayi."
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+            ) { Text("Save Gemini key") }
+            OutlinedButton(onClick = {
+                settings.groqKey = ""
+                settings.geminiKey = ""
+                groqKey = ""
+                geminiKey = ""
+                statusOk = true
+                status = "Dono keys is phone se hata di gayi."
+            }) { Text("Clear keys", color = Color.White) }
+        }
+
+        Text(
+            "Keys sirf is phone me save hoti hain aur repo me kabhi nahi jaati. Groq free key console.groq.com se, Gemini free key aistudio.google.com se milti hai.",
+            color = Muted, fontSize = 11.sp
+        )
+        Text(
+            if (settings.hasGroqKey()) "Status: Groq connected" else "Status: Groq not connected",
+            color = if (settings.hasGroqKey()) Gold else Muted,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
