@@ -1,0 +1,438 @@
+package com.meherai.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.meherai.app.ai.WriterEngine
+import com.meherai.app.data.MeherDatabase
+import com.meherai.app.data.MoodEntry
+import com.meherai.app.data.Note
+import com.meherai.app.data.TaskItem
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private val ToolInk = Color(0xFF090B14)
+private val ToolPanel = Color(0xFF151A2A)
+private val ToolGold = Color(0xFFE8C477)
+private val ToolMuted = Color(0xFFAAB1C4)
+
+private data class ToolEntry(val key: String, val title: String, val subtitle: String, val ready: Boolean)
+
+private val tools = listOf(
+    ToolEntry("todo", "To-do List", "Kaam likhein aur tick karein", true),
+    ToolEntry("planner", "Daily Planner", "Aaj ke kaam ek jagah", true),
+    ToolEntry("notes", "Notes & Journal", "Soch, diary aur likhawat", true),
+    ToolEntry("mood", "Mood Journal", "Aaj ka mood aur ek line", true),
+    ToolEntry("story", "Stories & Storytelling", "AI se kahani likhwayein", true),
+    ToolEntry("poem", "Poetry & Shayari", "AI se shayari banwayein", true),
+    ToolEntry("quiz", "Quiz, Puzzle & Paheli", "AI se 5 sawaal ka quiz", true),
+    ToolEntry("dashboard", "Personal Dashboard", "Aapka poora hisaab", true),
+    ToolEntry("sketch", "Sketch Studio", "Agle update me", false),
+    ToolEntry("image", "Image Visualizer", "Agle update me", false),
+    ToolEntry("creative", "Creative Studio", "Agle update me", false)
+)
+
+@Composable
+fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
+    LazyColumn(
+        modifier.fillMaxSize().background(ToolInk).padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Text("Function", color = ToolGold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Aapke tools, ek jagah.", color = ToolMuted, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+        }
+        items(tools) { tool ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = ToolPanel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable(enabled = tool.ready) { onOpen(tool.key) }
+            ) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = if (tool.ready) ToolGold else ToolMuted)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tool.title, color = if (tool.ready) Color.White else ToolMuted, fontWeight = FontWeight.SemiBold)
+                        Text(tool.subtitle, color = ToolMuted, fontSize = 12.sp)
+                    }
+                    if (tool.ready) Icon(Icons.Default.ChevronRight, null, tint = ToolGold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolScaffold(
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(ToolInk).padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = ToolGold) }
+            Text(title, color = ToolGold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(6.dp))
+        content()
+    }
+}
+
+private fun dayLabel(millis: Long): String =
+    SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
+
+private fun startOfToday(): Long {
+    val cal = Calendar.getInstance()
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+
+@Composable
+fun TodoTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val tasks by db.taskDao().observeAll().collectAsState(initial = emptyList())
+    var draft by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    ToolScaffold("To-do List", onBack) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Naya kaam likhein", color = ToolMuted) },
+                singleLine = true
+            )
+            Spacer(Modifier.width(6.dp))
+            IconButton(onClick = {
+                val text = draft.trim()
+                if (text.isNotEmpty()) {
+                    scope.launch { db.taskDao().insert(TaskItem(text = text)) }
+                    draft = ""
+                }
+            }) { Icon(Icons.Default.Add, "Add", tint = ToolGold) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("${tasks.count { !it.done }} baaki · ${tasks.count { it.done }} ho gaye", color = ToolMuted, fontSize = 11.sp)
+        Spacer(Modifier.height(6.dp))
+        if (tasks.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Abhi koi kaam nahi. Upar se add karein.", color = ToolMuted)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(tasks, key = { it.id }) { task ->
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = task.done,
+                                onCheckedChange = { checked ->
+                                    scope.launch { db.taskDao().setDone(task.id, checked) }
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = ToolGold)
+                            )
+                            Text(
+                                task.text,
+                                color = if (task.done) ToolMuted else Color.White,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { scope.launch { db.taskDao().delete(task.id) } }) {
+                                Icon(Icons.Default.DeleteOutline, "Delete", tint = ToolMuted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlannerTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val tasks by db.taskDao().observeAll().collectAsState(initial = emptyList())
+    var draft by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val today = startOfToday()
+    ToolScaffold("Daily Planner", onBack) {
+        Text("Aaj ka plan — ${dayLabel(System.currentTimeMillis())}", color = ToolMuted, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Aaj ka ek kaam", color = ToolMuted) },
+                singleLine = true
+            )
+            Spacer(Modifier.width(6.dp))
+            IconButton(onClick = {
+                val text = draft.trim()
+                if (text.isNotEmpty()) {
+                    scope.launch { db.taskDao().insert(TaskItem(text = text, dueAt = today)) }
+                    draft = ""
+                }
+            }) { Icon(Icons.Default.Add, "Add", tint = ToolGold) }
+        }
+        Spacer(Modifier.height(10.dp))
+        val todayTasks = tasks.filter { it.dueAt >= today || it.dueAt == 0L }
+        if (todayTasks.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Aaj ke liye kuch nahi. Ek kaam add karein.", color = ToolMuted)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(todayTasks, key = { it.id }) { task ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = task.done,
+                            onCheckedChange = { checked -> scope.launch { db.taskDao().setDone(task.id, checked) } },
+                            colors = CheckboxDefaults.colors(checkedColor = ToolGold)
+                        )
+                        Text(task.text, color = if (task.done) ToolMuted else Color.White, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NotesTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val notes by db.noteDao().observeAll().collectAsState(initial = emptyList())
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    ToolScaffold("Notes & Journal", onBack) {
+        OutlinedTextField(
+            value = title, onValueChange = { title = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Title", color = ToolMuted) },
+            singleLine = true
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = body, onValueChange = { body = it },
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            placeholder = { Text("Aaj kya likhna hai…", color = ToolMuted) }
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                val t = title.trim().ifBlank { "Note" }
+                val b = body.trim()
+                if (b.isNotEmpty()) {
+                    scope.launch { db.noteDao().insert(Note(title = t, body = b)) }
+                    title = ""; body = ""
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = ToolGold, contentColor = ToolInk)
+        ) { Text("Save note") }
+        Spacer(Modifier.height(12.dp))
+        if (notes.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Abhi koi note nahi.", color = ToolMuted)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(notes, key = { it.id }) { note ->
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(note.title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { scope.launch { db.noteDao().delete(note.id) } }) {
+                                    Icon(Icons.Default.DeleteOutline, "Delete", tint = ToolMuted)
+                                }
+                            }
+                            Text(note.body, color = Color(0xFFD8CDEB), fontSize = 13.sp)
+                            Text(dayLabel(note.createdAt), color = ToolMuted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val moods = listOf("Khush 😊", "Theek 🙂", "Normal 😐", "Udaas 😔", "Gussa 😤", "Thaka 😴")
+
+@Composable
+fun MoodTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val entries by db.moodDao().observeAll().collectAsState(initial = emptyList())
+    var selected by remember { mutableStateOf(moods[1]) }
+    var note by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    ToolScaffold("Mood Journal", onBack) {
+        Text("Aaj kaisa mehsoos hua?", color = ToolMuted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        Column {
+            moods.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { mood ->
+                        val isOn = selected == mood
+                        OutlinedButton(
+                            onClick = { selected = mood },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (isOn) ToolGold else Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(mood, fontSize = 10.sp) }
+                    }
+                    if (row.size < 3) {
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+        OutlinedTextField(
+            value = note, onValueChange = { note = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Ek line me aaj ki baat", color = ToolMuted) }
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                scope.launch { db.moodDao().insert(MoodEntry(mood = selected, note = note.trim())) }
+                note = ""
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = ToolGold, contentColor = ToolInk)
+        ) { Text("Save mood") }
+        Spacer(Modifier.height(12.dp))
+        if (entries.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Aaj ka mood save karein.", color = ToolMuted)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(entries, key = { it.id }) { entry ->
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.mood, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                if (entry.note.isNotBlank()) Text(entry.note, color = Color(0xFFD8CDEB), fontSize = 13.sp)
+                                Text(dayLabel(entry.createdAt), color = ToolMuted, fontSize = 10.sp)
+                            }
+                            IconButton(onClick = { scope.launch { db.moodDao().delete(entry.id) } }) {
+                                Icon(Icons.Default.DeleteOutline, "Delete", tint = ToolMuted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WriterTool(
+    kind: String,
+    title: String,
+    hint: String,
+    writer: WriterEngine,
+    onBack: () -> Unit
+) {
+    var prompt by remember { mutableStateOf("") }
+    var output by remember { mutableStateOf("") }
+    val busy by writer.busy.collectAsState()
+    val error by writer.error.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    ToolScaffold(title, onBack) {
+        OutlinedTextField(
+            value = prompt, onValueChange = { prompt = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(hint, color = ToolMuted) },
+            minLines = 2
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                scope.launch {
+                    val text = writer.write(kind, prompt)
+                    if (text != null) output = text
+                }
+            },
+            enabled = !busy,
+            colors = ButtonDefaults.buttonColors(containerColor = ToolGold, contentColor = ToolInk)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = ToolInk, strokeWidth = 2.dp)
+            else Text("Banayein")
+        }
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = Color(0xFFFFB4B4), fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (output.isNotEmpty()) {
+            LazyColumn(Modifier.weight(1f)) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                        Text(output, color = Color.White, modifier = Modifier.padding(14.dp))
+                    }
+                }
+            }
+        } else if (!busy) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Topic likhein aur 'Banayein' dabayein.", color = ToolMuted)
+            }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Likha ja raha hai…", color = ToolMuted)
+            }
+        }
+    }
+}
+
+@Composable
+fun DashboardTool(db: MeherDatabase, onBack: () -> Unit) {
+    val tasks by db.taskDao().observeAll().collectAsState(initial = emptyList())
+    val notes by db.noteDao().observeAll().collectAsState(initial = emptyList())
+    val moods by db.moodDao().observeAll().collectAsState(initial = emptyList())
+    val messages by db.chatMessageDao().observeAll().collectAsState(initial = emptyList())
+    ToolScaffold("Personal Dashboard", onBack) {
+        StatRow("Chat messages", messages.size.toString())
+        StatRow("Baaki kaam", tasks.count { !it.done }.toString())
+        StatRow("Ho gaye kaam", tasks.count { it.done }.toString())
+        StatRow("Notes", notes.size.toString())
+        StatRow("Mood entries", moods.size.toString())
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Sab kuch is phone me hi save hai. Koi account nahi, koi cloud backup nahi.",
+            color = ToolMuted, fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun StatRow(label: String, value: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = ToolPanel),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color.White, modifier = Modifier.weight(1f))
+            Text(value, color = ToolGold, fontWeight = FontWeight.Bold)
+        }
+    }
+}
