@@ -271,7 +271,9 @@ class VoiceSession {
         stopInternal()
         webSocket?.close(1000, "done")
         webSocket = null
-        client.dispatcher.executorService.shutdown()
+        // The OkHttp dispatcher stays alive so a second mic tap in the same
+        // screen can open a fresh socket; shutting it down here would make
+        // every later connect fail.
     }
 
     private fun stopInternal() {
