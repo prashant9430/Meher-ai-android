@@ -13,17 +13,39 @@ android {
         applicationId = "com.meherai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.7.0"
+        versionCode = 11
+        versionName = "1.0.0"
     }
 
     buildFeatures { compose = true }
+
+    // One fixed signing key for every build, so a new APK installs straight
+    // over the previous one. This is a personal app key, kept in the repo on
+    // purpose (see README) - it is not a secret for any store or account.
+    signingConfigs {
+        create("meher") {
+            storeFile = file("meher-release.jks")
+            storePassword = "meherai2027"
+            keyAlias = "meher"
+            keyPassword = "meherai2027"
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("meher")
+        }
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("meher")
+        }
+    }
 }
 
 dependencies {
