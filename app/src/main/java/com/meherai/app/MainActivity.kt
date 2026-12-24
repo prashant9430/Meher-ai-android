@@ -295,8 +295,9 @@ private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: 
         }
         item {
             SectionTitle("YOUR SPACE")
-            InfoCard("Daily Planner", "Tasks, reminders and daily notes")
-            InfoCard("Memory", "Your saved preferences and important details")
+            InfoCard("To-do & Planner", "Kaam, aaj ka plan — Function tab me", openFunctions)
+            InfoCard("Notes & Mood", "Diary, notes aur mood journal", openFunctions)
+            InfoCard("AI kahani & shayari", "Topic dein, AI likhegi", openFunctions)
         }
         item {
             Text(
@@ -801,7 +802,7 @@ private fun SettingsScreen(context: Context, settings: MeherSettings, engine: Ch
                 "Voice & Language" -> VoiceSettings(prefs)
                 "Chats & Memory" -> ChatsMemorySettings(dao)
                 "App Settings" -> InfoSettings("Look & Feel, themes, orb and character selection, motion controls, voice keyboard, broadcast rooms and phone-control permissions are scheduled for implementation. No system controls or overlays are active in this build.")
-                "About" -> InfoSettings("Meher AI · Version 0.5.0. Text chat Groq AI se chalta hai aur jawab live stream hota hai. Chat history, profile aur settings is phone me hi save hote hain; sirf aapke messages aur Meher ke jawab Groq ko jaate hain. API keys aapke phone me save hoti hain aur repo me kabhi nahi jaati.")
+                "About" -> InfoSettings("Meher AI · Version 1.0.0. Text chat Groq AI se (live streaming), voice Gemini Live se, aur Function tab ke tools (to-do, planner, notes, mood, AI kahani/shayari/quiz) — sab phone me hi save. Sirf aapke messages aur jawab AI providers ko jaate hain. API keys aapke phone me save hoti hain aur repo me kabhi nahi jaati.")
             }
         }
     }
@@ -1120,8 +1121,9 @@ private fun InfoSettings(text: String) {
 }
 
 @Composable
-private fun InfoCard(title: String, subtitle: String) {
-    Card(modifier = Modifier.fillMaxWidth().padding(top = 7.dp).animateContentSize(),
+private fun InfoCard(title: String, subtitle: String, onClick: (() -> Unit)? = null) {
+    Card(modifier = Modifier.fillMaxWidth().padding(top = 7.dp).animateContentSize()
+        .let { base -> if (onClick != null) base.clickable { onClick() } else base },
         colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(15.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
