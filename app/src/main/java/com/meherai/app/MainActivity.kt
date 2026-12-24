@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meherai.app.ai.ChatEngine
 import com.meherai.app.ai.VoiceSession
+import com.meherai.app.ai.WriterEngine
 import com.meherai.app.data.ChatMessage
 import com.meherai.app.data.ChatMessageDao
 import com.meherai.app.data.MeherDatabase
@@ -72,15 +73,17 @@ private val Muted = Color(0xFFAAB1C4)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dao = MeherDatabase.getInstance(applicationContext).chatMessageDao()
-        setContent { MeherApp(dao, applicationContext) }
+        val db = MeherDatabase.getInstance(applicationContext)
+        setContent { MeherApp(db, applicationContext) }
     }
 }
 
 @Composable
-fun MeherApp(dao: ChatMessageDao, context: Context) {
+fun MeherApp(db: MeherDatabase, context: Context) {
+    val dao = db.chatMessageDao()
     val settings = remember { MeherSettings(context) }
     val engine = remember { ChatEngine(dao, settings) }
+    val writer = remember { WriterEngine(settings) }
     var selected by remember { mutableStateOf("HOME") }
     var splashVisible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
@@ -132,7 +135,7 @@ fun MeherApp(dao: ChatMessageDao, context: Context) {
                 "HOME" -> HomeScreen(Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" }, settings.hasGroqKey())
                 "CHAT" -> ChatScreen(dao, engine, settings, Modifier.padding(padding), { selected = "SETTING" })
                 "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
-                "FUNCTION" -> FunctionScreen(Modifier.padding(padding))
+                "FUNCTION" -> FunctionScreen(db, writer, Modifier.padding(padding))
                 "SETTING" -> SettingsScreen(context, settings, engine, dao, Modifier.padding(padding))
             }
         }
@@ -722,49 +725,27 @@ private fun HistoryScreen(dao: ChatMessageDao, modifier: Modifier = Modifier) {
     }
 }
 
-private val functionNames = listOf(
-    "Daily Planner" to "Plan your day and priorities",
-    "To-do List" to "Keep track of tasks",
-    "Notes & Journal" to "Write and organize notes",
-    "Reminders" to "Manage things to remember",
-    "Stories & Storytelling" to "Create original stories",
-    "Poetry & Shayari" to "Write poetry and shayari",
-    "Quiz, Puzzle & Paheli" to "Practice with fun questions",
-    "Mood Journal" to "Record daily reflections",
-    "Sketch Studio" to "Creative sketch workspace",
-    "Image Visualizer" to "Image tools and visual ideas",
-    "Creative Studio" to "Your creative workspace",
-    "Personal Dashboard" to "Your personal overview"
-)
-
 @Composable
-private fun FunctionScreen(modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize().background(Ink).padding(16.dp),
-        contentPadding = PaddingValues(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Text("Function", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("Your tools, together in one place.", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
+private fun FunctionScreen(db: MeherDatabase, writer: WriterEngine, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf<String?>(null) }
+    val current = open
+    if (current == null) {
+        Box(modifier) { ToolList { open = it } }
+        return
+    }
+    val back: () -> Unit = { open = null }
+    Box(modifier) {
+        when (current) {
+            "todo" -> TodoTool(db, onBack = back)
+            "planner" -> PlannerTool(db, onBack = back)
+            "notes" -> NotesTool(db, onBack = back)
+            "mood" -> MoodTool(db, onBack = back)
+            "dashboard" -> DashboardTool(db, onBack = back)
+            "story" -> WriterTool("story", "Stories & Storytelling", "Kis baare me kahani chahiye?", writer, back)
+            "poem" -> WriterTool("poem", "Poetry & Shayari", "Kis baare me shayari chahiye?", writer, back)
+            "quiz" -> WriterTool("quiz", "Quiz, Puzzle & Paheli", "Kis topic par quiz chahiye?", writer, back)
+            else -> ToolList { open = it }
         }
-        items(functionNames) { (name, desc) ->
-            var shown by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { shown = true }
-            AnimatedVisibility(visible = shown, enter = fadeIn(tween(350)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(350))) {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = Gold)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(desc, color = Muted, fontSize = 12.sp)
-                    }
-                    Text("Planned", color = Muted, fontSize = 10.sp)
-                }
-            }
-            }
-        }
-        item { Text("These module entries are the agreed navigation structure; their data and actions will be implemented in the next feature pass.", color = Muted, fontSize = 11.sp) }
     }
 }
 
