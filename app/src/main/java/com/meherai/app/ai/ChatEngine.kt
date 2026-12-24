@@ -19,8 +19,17 @@ class ChatEngine(
     val sending = MutableStateFlow(false)
     val error = MutableStateFlow<String?>(null)
 
+    /** Live text of the reply as it arrives, null while nothing is streaming. */
+    val streaming = MutableStateFlow<String?>(null)
+
     fun clearError() {
         error.value = null
+    }
+
+    suspend fun clearHistory() {
+        dao.clearAll()
+        error.value = null
+        streaming.value = null
     }
 
     suspend fun send(raw: String) {
@@ -36,6 +45,7 @@ class ChatEngine(
         }
 
         sending.value = true
+        streaming.value = ""
         try {
             val history = dao.observeAll().first().takeLast(HISTORY_LIMIT)
             val messages = ArrayList<GroqClient.Message>(history.size + 1)
@@ -48,11 +58,24 @@ class ChatEngine(
                     )
                 )
             }
-            when (val result = client.chat(key, settings.groqModel, messages)) {
-                is GroqClient.Result.Ok -> dao.insert(ChatMessage(text = result.text, sender = "meher"))
-                is GroqClient.Result.Failure -> error.value = result.message
+            val builder = StringBuilder()
+            when (val result = client.chatStream(key, settings.groqModel, messages) { piece ->
+                builder.append(piece)
+                streaming.value = builder.toString()
+            }) {
+                is GroqClient.Result.Ok -> {
+                    dao.insert(ChatMessage(text = result.text, sender = "meher"))
+                }
+                is GroqClient.Result.Failure -> {
+                    val partial = builder.toString().trim()
+                    if (partial.isNotEmpty()) {
+                        dao.insert(ChatMessage(text = partial, sender = "meher"))
+                    }
+                    error.value = result.message
+                }
             }
         } finally {
+            streaming.value = null
             sending.value = false
         }
     }

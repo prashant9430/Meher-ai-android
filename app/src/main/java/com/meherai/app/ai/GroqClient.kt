@@ -62,6 +62,76 @@ class GroqClient {
         }
     }
 
+    /**
+     * Same request with stream=true: every token arrives as a server-sent event
+     * and is passed to [onDelta] so the bubble can fill in live.
+     */
+    suspend fun chatStream(
+        apiKey: String,
+        model: String,
+        messages: List<Message>,
+        maxTokens: Int = 900,
+        onDelta: (String) -> Unit
+    ): Result = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("model", model)
+            put("temperature", 0.7)
+            put("max_tokens", maxTokens)
+            put("stream", true)
+            put("messages", JSONArray().apply {
+                messages.forEach { m ->
+                    put(JSONObject().apply {
+                        put("role", m.role)
+                        put("content", m.content)
+                    })
+                }
+            })
+        }
+        try {
+            val conn = open(apiKey, CHAT_URL, "POST")
+            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val body = readAll(conn, false)
+                conn.disconnect()
+                return@withContext Result.Failure(describe(code, body))
+            }
+            val builder = StringBuilder()
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+                var line = reader.readLine()
+                while (line != null) {
+                    if (line.startsWith("data:")) {
+                        val data = line.removePrefix("data:").trim()
+                        if (data.isNotEmpty() && data != "[DONE]") {
+                            val piece = parseDelta(data)
+                            if (piece.isNotEmpty()) {
+                                builder.append(piece)
+                                onDelta(piece)
+                            }
+                        }
+                    }
+                    line = reader.readLine()
+                }
+            }
+            conn.disconnect()
+            val text = builder.toString().trim()
+            if (text.isEmpty()) Result.Failure("Meher ka jawab khali aaya. Dobara try karein.")
+            else Result.Ok(text)
+        } catch (e: SocketTimeoutException) {
+            Result.Failure("Groq se jawab nahi aaya (timeout). Internet check karke dobara try karein.")
+        } catch (e: Exception) {
+            Result.Failure("Network problem: ${e.message ?: "unknown"}. Internet check karein.")
+        }
+    }
+
+    private fun parseDelta(raw: String): String = try {
+        val choices = JSONObject(raw).optJSONArray("choices")
+        val delta = choices?.optJSONObject(0)?.optJSONObject("delta")
+        delta?.optString("content") ?: ""
+    } catch (e: Exception) {
+        ""
+    }
+
     /** Cheap key check used by the "Test connection" button. */
     suspend fun checkKey(apiKey: String): Result = withContext(Dispatchers.IO) {
         try {
@@ -85,6 +155,7 @@ class GroqClient {
         conn.setRequestProperty("Authorization", "Bearer $apiKey")
         conn.setRequestProperty("Content-Type", "application/json")
         conn.setRequestProperty("Accept", "application/json")
+        conn.setRequestProperty("User-Agent", USER_AGENT)
         conn.doInput = true
         if (method == "POST") conn.doOutput = true
         return conn
@@ -133,6 +204,7 @@ class GroqClient {
     }
 
     companion object {
+        private const val USER_AGENT = "MeherAI-Android/1.0"
         private const val BASE = "https://api.groq.com/openai/v1"
         private const val CHAT_URL = "$BASE/chat/completions"
         private const val MODELS_URL = "$BASE/models"
