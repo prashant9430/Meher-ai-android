@@ -1,9 +1,13 @@
 package com.meherai.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -35,12 +39,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +56,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meherai.app.ai.ChatEngine
+import com.meherai.app.ai.VoiceSession
 import com.meherai.app.data.ChatMessage
 import com.meherai.app.data.ChatMessageDao
 import com.meherai.app.data.MeherDatabase
@@ -123,7 +130,7 @@ fun MeherApp(dao: ChatMessageDao, context: Context) {
         ) { padding ->
             when (selected) {
                 "HOME" -> HomeScreen(Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" }, settings.hasGroqKey())
-                "CHAT" -> ChatScreen(dao, engine, Modifier.padding(padding), { selected = "SETTING" })
+                "CHAT" -> ChatScreen(dao, engine, settings, Modifier.padding(padding), { selected = "SETTING" })
                 "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
                 "FUNCTION" -> FunctionScreen(Modifier.padding(padding))
                 "SETTING" -> SettingsScreen(context, settings, engine, dao, Modifier.padding(padding))
@@ -315,6 +322,7 @@ private fun QuickAction(title: String, icon: androidx.compose.ui.graphics.vector
 private fun ChatScreen(
     dao: ChatMessageDao,
     engine: ChatEngine,
+    settings: MeherSettings,
     modifier: Modifier = Modifier,
     openConnections: () -> Unit
 ) {
@@ -325,6 +333,7 @@ private fun ChatScreen(
     var draft by remember { mutableStateOf("") }
     var showClearDialog by remember { mutableStateOf(false) }
     var copiedNotice by remember { mutableStateOf(false) }
+    var showVoice by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -354,9 +363,16 @@ private fun ChatScreen(
                 Text("Meher Chat", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 12.sp)
             }
+            IconButton(onClick = { showVoice = !showVoice }) {
+                Icon(if (showVoice) Icons.Default.Close else Icons.Default.Mic, "Voice chat", tint = if (showVoice) Gold else Muted)
+            }
             IconButton(onClick = { showClearDialog = true }) {
                 Icon(Icons.Default.DeleteOutline, "Clear chat", tint = Muted)
             }
+        }
+        if (showVoice) {
+            VoicePanel(dao, settings, Modifier.weight(1f))
+            return@Column
         }
         Spacer(Modifier.height(10.dp))
         if (messages.isEmpty() && !sending) {
@@ -447,6 +463,154 @@ private fun ChatScreen(
                 TextButton(onClick = { showClearDialog = false }) { Text("Nahi", color = Color.White) }
             },
             containerColor = Panel
+        )
+    }
+}
+
+@Composable
+private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val session = remember { VoiceSession() }
+    val state by session.state.collectAsState()
+    val userText by session.userText.collectAsState()
+    val modelText by session.modelText.collectAsState()
+    val error by session.error.collectAsState()
+    var permissionDenied by remember { mutableStateOf(false) }
+    var keyMissing by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun saveTranscript() {
+        if (saved) return
+        val spoken = userText.trim()
+        val answer = modelText.trim()
+        if (spoken.isEmpty() && answer.isEmpty()) return
+        saved = true
+        scope.launch {
+            if (spoken.isNotEmpty()) dao.insert(ChatMessage(text = spoken, sender = "user"))
+            if (answer.isNotEmpty()) dao.insert(ChatMessage(text = answer, sender = "meher"))
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            saveTranscript()
+            session.stop()
+        }
+    }
+
+    LaunchedEffect(state) {
+        if (state == VoiceSession.State.IDLE) saveTranscript()
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            permissionDenied = false
+            session.connect(settings.geminiKey, settings.systemPrompt())
+        } else {
+            permissionDenied = true
+        }
+    }
+
+    fun toggle() {
+        keyMissing = false
+        if (session.isActive()) {
+            session.stop()
+            saveTranscript()
+        } else {
+            if (settings.geminiKey.isBlank()) {
+                keyMissing = true
+                return
+            }
+            val granted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) session.connect(settings.geminiKey, settings.systemPrompt())
+            else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    val pulse = rememberInfiniteTransition(label = "voicePulse")
+    val pulseScale by pulse.animateFloat(
+        initialValue = 0.96f, targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "micPulse"
+    )
+
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            when (state) {
+                VoiceSession.State.CONNECTING -> "Meher se connection ban raha hai…"
+                VoiceSession.State.LISTENING -> "Sun rahi hoon… boliye"
+                VoiceSession.State.SPEAKING -> "Meher bol rahi hai…"
+                VoiceSession.State.ERROR -> "Kuch galat hua"
+                else -> "Voice chat"
+            },
+            color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier.size(112.dp)
+                .graphicsLayer {
+                    val active = session.isActive()
+                    scaleX = if (active) pulseScale else 1f
+                    scaleY = if (active) pulseScale else 1f
+                }
+                .background(
+                    if (session.isActive()) Color(0x33E8C477) else Panel,
+                    CircleShape
+                )
+                .clickable { toggle() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (session.isActive()) Icons.Default.Stop else Icons.Default.Mic,
+                contentDescription = "Mic",
+                tint = Gold,
+                modifier = Modifier.size(44.dp)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (session.isActive()) "Band karne ke liye dabayein" else "Bolne ke liye dabayein",
+            color = Muted, fontSize = 11.sp
+        )
+        Spacer(Modifier.height(14.dp))
+        if (keyMissing) {
+            Text(
+                "Voice ke liye Gemini API key chahiye. Settings > Connections me daalein.",
+                color = Color(0xFFFFB4B4), fontSize = 12.sp
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        if (permissionDenied) {
+            Text(
+                "Mic ki permission nahi mili. Phone ki Settings > Apps > Meher AI > Permissions me Microphone chalu karein.",
+                color = Color(0xFFFFB4B4), fontSize = 12.sp
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        error?.let {
+            Text(it, color = Color(0xFFFFB4B4), fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+        }
+        if (userText.isNotEmpty()) {
+            Text("Aap: $userText", color = Color(0xFFD8CDEB), fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
+        }
+        if (modelText.isNotEmpty()) {
+            Text("Meher: $modelText", color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Voice baat Chat history me save ho jaati hai. Gemini free tier par ek session 10 minute tak chalta hai.",
+            color = Muted, fontSize = 10.sp
         )
     }
 }
