@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,7 +126,7 @@ fun MeherApp(dao: ChatMessageDao, context: Context) {
                 "CHAT" -> ChatScreen(dao, engine, Modifier.padding(padding), { selected = "SETTING" })
                 "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
                 "FUNCTION" -> FunctionScreen(Modifier.padding(padding))
-                "SETTING" -> SettingsScreen(context, settings, engine, Modifier.padding(padding))
+                "SETTING" -> SettingsScreen(context, settings, engine, dao, Modifier.padding(padding))
             }
         }
     }
@@ -319,9 +321,20 @@ private fun ChatScreen(
     val messages by dao.observeAll().collectAsState(initial = emptyList())
     val sending by engine.sending.collectAsState()
     val error by engine.error.collectAsState()
+    val streaming by engine.streaming.collectAsState()
     var draft by remember { mutableStateOf("") }
+    var showClearDialog by remember { mutableStateOf(false) }
+    var copiedNotice by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    LaunchedEffect(copiedNotice) {
+        if (copiedNotice) {
+            delay(1600)
+            copiedNotice = false
+        }
+    }
 
     fun submit() {
         val value = draft.trim()
@@ -336,8 +349,15 @@ private fun ChatScreen(
 
     Column(modifier.fillMaxSize().background(Ink).padding(horizontal = 16.dp).imePadding()) {
         Spacer(Modifier.height(16.dp))
-        Text("Meher Chat", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Meher Chat", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 12.sp)
+            }
+            IconButton(onClick = { showClearDialog = true }) {
+                Icon(Icons.Default.DeleteOutline, "Clear chat", tint = Muted)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         if (messages.isEmpty() && !sending) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -354,8 +374,18 @@ private fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(messages, key = { it.id }) { message -> MessageBubble(message) }
-                if (sending) item(key = "typing") { TypingBubble() }
+                items(messages, key = { it.id }) { message ->
+                    MessageBubble(message) {
+                        clipboard.setText(AnnotatedString(message.text))
+                        copiedNotice = true
+                    }
+                }
+                val live = streaming
+                if (live != null && live.isNotEmpty()) {
+                    item(key = "streaming") { StreamingBubble(live) }
+                } else if (sending) {
+                    item(key = "typing") { TypingBubble() }
+                }
             }
         }
         val currentError = error
@@ -378,6 +408,9 @@ private fun ChatScreen(
                 }
             }
         }
+        if (copiedNotice) {
+            Text("Copy ho gaya", color = Gold, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
             OutlinedTextField(
                 value = draft,
@@ -398,16 +431,34 @@ private fun ChatScreen(
             }
         }
     }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("Chat clear karein?") },
+            text = { Text("Saari saved baatein is phone se mit jayengi. Ye wapas nahi aayengi.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearDialog = false
+                    scope.launch { engine.clearHistory() }
+                }) { Text("Clear karein", color = Gold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text("Nahi", color = Color.White) }
+            },
+            containerColor = Panel
+        )
+    }
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
+private fun MessageBubble(message: ChatMessage, onCopy: () -> Unit = {}) {
     val isUser = message.sender == "user"
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
         Surface(
             color = if (isUser) Color(0xFF34304A) else Panel,
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.widthIn(max = 300.dp)
+            modifier = Modifier.widthIn(max = 300.dp).clickable { onCopy() }
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(message.text, color = Color.White)
@@ -441,6 +492,22 @@ private fun TypingBubble() {
                 Box(Modifier.padding(horizontal = 2.dp).size(7.dp).background(Gold.copy(alpha = first), CircleShape))
                 Box(Modifier.padding(horizontal = 2.dp).size(7.dp).background(Gold.copy(alpha = second), CircleShape))
                 Box(Modifier.padding(horizontal = 2.dp).size(7.dp).background(Gold.copy(alpha = third), CircleShape))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreamingBubble(text: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.widthIn(max = 300.dp)
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(text + "\u258D", color = Color.White)
+                Text("Meher", color = Muted, fontSize = 9.sp)
             }
         }
     }
@@ -538,7 +605,7 @@ private fun FunctionScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(context: Context, settings: MeherSettings, engine: ChatEngine, modifier: Modifier = Modifier) {
+private fun SettingsScreen(context: Context, settings: MeherSettings, engine: ChatEngine, dao: ChatMessageDao, modifier: Modifier = Modifier) {
     val prefs = remember { context.getSharedPreferences("meher_settings", Context.MODE_PRIVATE) }
     var section by remember { mutableStateOf<String?>(null) }
     val sections = listOf(
@@ -587,9 +654,9 @@ private fun SettingsScreen(context: Context, settings: MeherSettings, engine: Ch
                 "Your Assistant" -> AssistantSettings(prefs)
                 "Connections" -> ConnectionsSettings(engine, settings)
                 "Voice & Language" -> VoiceSettings(prefs)
-                "Chats & Memory" -> InfoSettings("Chat history is stored locally in Room. The History tab currently lists saved messages. Editable smart memories and voice transcripts are not implemented yet.")
+                "Chats & Memory" -> ChatsMemorySettings(dao)
                 "App Settings" -> InfoSettings("Look & Feel, themes, orb and character selection, motion controls, voice keyboard, broadcast rooms and phone-control permissions are scheduled for implementation. No system controls or overlays are active in this build.")
-                "About" -> InfoSettings("Meher AI · Version 0.4.0. Text chat ab Groq AI se chalta hai. Chat history, profile aur settings is phone me hi save hote hain; sirf aapke messages aur Meher ke jawab Groq ko jaate hain. API keys aapke phone me save hoti hain aur repo me kabhi nahi jaati.")
+                "About" -> InfoSettings("Meher AI · Version 0.5.0. Text chat Groq AI se chalta hai aur jawab live stream hota hai. Chat history, profile aur settings is phone me hi save hote hain; sirf aapke messages aur Meher ke jawab Groq ko jaate hain. API keys aapke phone me save hoti hain aur repo me kabhi nahi jaati.")
             }
         }
     }
@@ -833,6 +900,47 @@ private fun ConnectionsSettings(engine: ChatEngine, settings: MeherSettings) {
             if (settings.hasGroqKey()) "Status: Groq connected" else "Status: Groq not connected",
             color = if (settings.hasGroqKey()) Gold else Muted,
             fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun ChatsMemorySettings(dao: ChatMessageDao) {
+    val messages by dao.observeAll().collectAsState(initial = emptyList())
+    var confirm by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        InfoCard("Saved messages", "${messages.size} messages is phone me save hain")
+        Text(
+            "Chat history sirf is phone ke Room database me rehti hai. Koi cloud backup nahi, koi account nahi.",
+            color = Muted, fontSize = 12.sp
+        )
+        Text(
+            "Meher ko baat karte waqt pichhli ${ChatEngine.HISTORY_LIMIT} messages yaad rehti hain. Isse purani baatein provider ko nahi bheji jaati.",
+            color = Muted, fontSize = 11.sp
+        )
+        Button(
+            onClick = { confirm = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2028), contentColor = Color.White)
+        ) { Text("Saari chat history clear karein") }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("History clear karein?") },
+            text = { Text("${messages.size} saved messages mit jayenge. Ye wapas nahi aayenge.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    scope.launch { dao.clearAll() }
+                }) { Text("Clear karein", color = Gold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text("Nahi", color = Color.White) }
+            },
+            containerColor = Panel
         )
     }
 }
