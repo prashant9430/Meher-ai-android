@@ -45,8 +45,14 @@ jobs:
           APK="MeherAI-${{ steps.ver.outputs.version }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           NOTES="RELEASE-NOTES-${{ steps.ver.outputs.version }}.md"
+          if [ ! -f "$NOTES" ]; then
+            NOTES="CHANGELOG-${{ steps.ver.outputs.version }}.md"
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "release exists, updating asset"
+            echo "release exists, updating asset and notes"
+            if [ -f "$NOTES" ]; then
+              gh release edit "$TAG" --title "Meher AI $TAG" --notes-file "$NOTES"
+            fi
           elif [ -f "$NOTES" ]; then
             gh release create "$TAG" --title "Meher AI $TAG" --notes-file "$NOTES"
           else
