@@ -42,16 +42,15 @@ private data class ToolEntry(
 
 private val tools = listOf(
     ToolEntry("todo", "To-do List", "Kaam likhein aur tick karein", true, Icons.Default.Checklist),
+    ToolEntry("reminder", "Reminder", "Time par notification aayega", true, Icons.Default.NotificationsActive),
+    ToolEntry("calc", "Calculator", "Bina internet ka hisaab", true, Icons.Default.Calculate),
     ToolEntry("planner", "Daily Planner", "Aaj ke kaam ek jagah", true, Icons.Default.Today),
     ToolEntry("notes", "Notes & Journal", "Soch, diary aur likhawat", true, Icons.Default.EditNote),
     ToolEntry("mood", "Mood Journal", "Aaj ka mood aur ek line", true, Icons.Default.Mood),
     ToolEntry("story", "Stories & Storytelling", "AI se kahani likhwayein", true, Icons.Default.AutoStories),
     ToolEntry("poem", "Poetry & Shayari", "AI se shayari banwayein", true, Icons.Default.FormatQuote),
     ToolEntry("quiz", "Quiz, Puzzle & Paheli", "AI se 5 sawaal ka quiz", true, Icons.Default.Quiz),
-    ToolEntry("dashboard", "Personal Dashboard", "Aapka poora hisaab", true, Icons.Default.Insights),
-    ToolEntry("sketch", "Sketch Studio", "Agle update me", false, Icons.Default.Brush),
-    ToolEntry("image", "Image Visualizer", "Agle update me", false, Icons.Default.Image),
-    ToolEntry("creative", "Creative Studio", "Agle update me", false, Icons.Default.Palette)
+    ToolEntry("dashboard", "Personal Dashboard", "Aapka poora hisaab", true, Icons.Default.Insights)
 )
 
 @Composable

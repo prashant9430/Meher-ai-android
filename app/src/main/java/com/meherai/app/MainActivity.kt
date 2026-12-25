@@ -2,6 +2,7 @@ package com.meherai.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -640,7 +641,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
     ) { granted ->
         if (granted) {
             permissionDenied = false
-            session.connect(settings.geminiKey, settings.systemPrompt())
+            session.connect(settings.geminiKey, settings.voicePrompt(), settings.voiceName)
         } else {
             permissionDenied = true
         }
@@ -659,7 +660,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             val granted = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED
-            if (granted) session.connect(settings.geminiKey, settings.systemPrompt())
+            if (granted) session.connect(settings.geminiKey, settings.voicePrompt(), settings.voiceName)
             else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -872,6 +873,8 @@ private fun FunctionScreen(db: MeherDatabase, writer: WriterEngine, modifier: Mo
     Box(modifier) {
         when (current) {
             "todo" -> TodoTool(db, onBack = back)
+            "reminder" -> ReminderTool(db, onBack = back)
+            "calc" -> CalculatorTool(onBack = back)
             "planner" -> PlannerTool(db, onBack = back)
             "notes" -> NotesTool(db, onBack = back)
             "mood" -> MoodTool(db, onBack = back)
@@ -935,8 +938,8 @@ private fun SettingsScreen(context: Context, settings: MeherSettings, engine: Ch
                 "Connections" -> ConnectionsSettings(engine, settings)
                 "Voice & Language" -> VoiceSettings(prefs)
                 "Chats & Memory" -> ChatsMemorySettings(dao)
-                "App Settings" -> InfoSettings("Look & Feel, themes, orb and character selection, motion controls, voice keyboard, broadcast rooms and phone-control permissions are scheduled for implementation. No system controls or overlays are active in this build.")
-                "About" -> InfoSettings("Meher AI · Version 1.1.0. Ek advanced AI assistant: Groq se live text chat, Gemini Live se voice, aur Function tab ke working tools (to-do, planner, notes, mood, AI kahani/shayari/quiz). Data phone me hi rehta hai; sirf aapke messages aur jawab AI providers ko jaate hain. API keys phone me save hoti hain, repo me kabhi nahi.")
+                "App Settings" -> AppSettings(context, settings, dao)
+                "About" -> AboutSettings(context)
             }
         }
     }
@@ -1053,7 +1056,7 @@ private fun AssistantSettings(prefs: android.content.SharedPreferences) {
         }) { Text("Reset to defaults", color = Color.White) }
         if (status.isNotBlank()) Text(status, color = Gold, fontSize = 12.sp)
         Text(
-            "These preferences are saved locally. They will guide AI replies after a provider is connected; AI replies are not connected in this build yet.",
+            "Ye preferences is phone me save hoti hain aur agle reply se hi lagti hain. Groq key Settings > Connections me chahiye.",
             color = Muted, fontSize = 11.sp
         )
     }
@@ -1237,25 +1240,133 @@ private fun ChatsMemorySettings(dao: ChatMessageDao) {
 
 @Composable
 private fun VoiceSettings(prefs: android.content.SharedPreferences) {
-    var speed by remember { mutableFloatStateOf(prefs.getFloat("voice_speed", 1f)) }
+    var voiceName by remember { mutableStateOf(prefs.getString("voice_name", "Aoede") ?: "Aoede") }
     var language by remember { mutableStateOf(prefs.getString("voice_language", "Auto Detect") ?: "Auto Detect") }
+    var voiceOpen by remember { mutableStateOf(false) }
+    var langOpen by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Speaking speed · ${"%.1f".format(speed)}×", color = Color.White)
-        Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.7f..1.5f,
-            colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold))
-        Text("Voice language", color = Gold, fontWeight = FontWeight.SemiBold)
-        var expanded by remember { mutableStateOf(false) }
+        Text("Meher ki awaaz", color = Gold, fontWeight = FontWeight.SemiBold)
         Box {
-            OutlinedButton(onClick = { expanded = true }) { Text(language, color = Color.White); Icon(Icons.Default.ArrowDropDown, null) }
-            DropdownMenu(expanded, { expanded = false }) {
-                listOf("Auto Detect", "Hindi", "Hinglish", "English", "Urdu").forEach {
-                    DropdownMenuItem(text = { Text(it) }, onClick = { language = it; expanded = false })
+            OutlinedButton(onClick = { voiceOpen = true }) {
+                Text(
+                    com.meherai.app.ai.VoiceSession.VOICES.firstOrNull { it.first == voiceName }?.second ?: voiceName,
+                    color = Color.White
+                )
+                Icon(Icons.Default.ArrowDropDown, null)
+            }
+            DropdownMenu(voiceOpen, { voiceOpen = false }) {
+                com.meherai.app.ai.VoiceSession.VOICES.forEach { (id, label) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = { voiceName = id; voiceOpen = false; status = "" })
                 }
             }
         }
-        Button(onClick = { prefs.edit().putFloat("voice_speed", speed).putString("voice_language", language).apply() },
-            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) { Text("Save voice preferences") }
-        Text("Voice conversation is not connected in this build.", color = Muted, fontSize = 11.sp)
+        Text("Voice language", color = Gold, fontWeight = FontWeight.SemiBold)
+        Box {
+            OutlinedButton(onClick = { langOpen = true }) {
+                Text(language, color = Color.White)
+                Icon(Icons.Default.ArrowDropDown, null)
+            }
+            DropdownMenu(langOpen, { langOpen = false }) {
+                listOf("Auto Detect", "Hindi", "Hinglish", "English", "Urdu").forEach {
+                    DropdownMenuItem(text = { Text(it) }, onClick = { language = it; langOpen = false; status = "" })
+                }
+            }
+        }
+        Button(onClick = {
+            prefs.edit().putString("voice_name", voiceName).putString("voice_language", language).apply()
+            status = "Voice preference save ho gayi. Agli voice call se lag jayegi."
+        }, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) { Text("Save voice preferences") }
+        if (status.isNotBlank()) Text(status, color = Gold, fontSize = 12.sp)
+        Text(
+            "Voice Gemini Live se chalta hai (free tier). Gemini key Settings > Connections me daalein, phir Chat tab me mic dabayein.",
+            color = Muted, fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun AboutSettings(context: Context) {
+    val version = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.3.0"
+        } catch (e: Exception) {
+            "1.3.0"
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        InfoCard("Meher AI", "Version $version")
+        Text(
+            "Ek advanced AI assistant. Chat Groq se live aata hai, voice Gemini Live se, aur Function tab ke tools (to-do, reminder, calculator, planner, notes, mood, AI kahani/shayari/quiz) phone me hi chalte hain.",
+            color = Muted, fontSize = 13.sp, lineHeight = 20.sp
+        )
+        Text(
+            "Data phone me hi rehta hai: chat history, notes, reminders sab local database me. Sirf aapke messages aur jawab AI provider ko jaate hain. API keys phone me save hoti hain, repo me kabhi nahi.",
+            color = Muted, fontSize = 12.sp, lineHeight = 19.sp
+        )
+    }
+}
+
+@Composable
+private fun AppSettings(context: Context, settings: MeherSettings, dao: ChatMessageDao) {
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    val version = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.3.0"
+        } catch (e: Exception) {
+            "1.3.0"
+        }
+    }
+    val notificationsOn = remember {
+        androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        InfoCard("App version", version)
+        InfoCard(
+            "Notifications",
+            if (notificationsOn) "Chalu — reminders time par dikhenge"
+            else "Band — reminder ka notification nahi aayega. Yahan se chalu karein.",
+            onClick = {
+                val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { context.startActivity(intent) } catch (e: Exception) { }
+            }
+        )
+        InfoCard("AI provider", if (settings.hasGroqKey()) "Groq connected · ${settings.groqModel}" else "Groq connected nahi — Connections me key daalein")
+        InfoCard("Assistant", "${settings.assistantName} · ${settings.assistantMode}")
+        Button(
+            onClick = { confirm = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2028), contentColor = Color.White)
+        ) { Text("Saara local data mitao") }
+        if (status.isNotBlank()) Text(status, color = Gold, fontSize = 12.sp)
+        Text("Isse chat history, notes, tasks, moods aur reminders sab mit jayenge. Settings aur API key rahengi.", color = Muted, fontSize = 11.sp)
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Saara data mitana hai?") },
+            text = { Text("Chat, notes, tasks, moods aur reminders delete ho jayenge. Ye wapas nahi aayenge.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    scope.launch {
+                        val db = com.meherai.app.data.MeherDatabase.getInstance(context)
+                        dao.clearAll()
+                        db.noteDao().clearAll()
+                        db.taskDao().clearAll()
+                        db.moodDao().clearAll()
+                        db.reminderDao().clearAll()
+                        status = "Saara local data mit gaya."
+                    }
+                }) { Text("Mita do", color = Gold) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Nahi", color = Color.White) } },
+            containerColor = Panel
+        )
     }
 }
 
