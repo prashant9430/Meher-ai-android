@@ -41,7 +41,7 @@ class MeherSettings(context: Context) {
         set(value) = prefs.edit().putString(KEY_ASSISTANT_NAME, value.ifBlank { "Meher" }).apply()
 
     var assistantMode: String
-        get() = prefs.getString(KEY_ASSISTANT_MODE, "Meher Mode") ?: "Meher Mode"
+        get() = prefs.getString(KEY_ASSISTANT_MODE, "Balanced") ?: "Balanced"
         set(value) = prefs.edit().putString(KEY_ASSISTANT_MODE, value).apply()
 
     var assistantLanguage: String
@@ -71,14 +71,14 @@ class MeherSettings(context: Context) {
         val name = assistantName
         val sb = StringBuilder()
         sb.append("You are ").append(name)
-            .append(", a warm, helpful AI companion living inside the Meher AI Android app.\n")
+            .append(", the AI assistant inside the Meher AI Android app. You are capable and direct.\n")
         when (assistantMode) {
-            "Best Friend Mode" ->
-                sb.append("Behave like a close friend: casual, encouraging, a little playful. Use simple everyday words.\n")
-            "Custom Personality" ->
-                if (personality.isNotBlank()) sb.append("Personality the user asked for: ").append(personality).append('\n')
+            "Friendly", "Best Friend Mode" ->
+                sb.append("Tone: friendly and casual, a little playful, simple everyday words. Stay useful, not chatty.\n")
+            "Custom", "Custom Personality" ->
+                if (personality.isNotBlank()) sb.append("Tone the user asked for: ").append(personality).append('\n')
             else ->
-                sb.append("Behave like a caring, calm companion: warm, respectful, practical and never preachy.\n")
+                sb.append("Tone: calm, precise and practical. Short answers, no filler, never preachy.\n")
         }
         when (assistantLanguage) {
             "Hindi" -> sb.append("Always reply in simple Hindi (Devanagari script).\n")
