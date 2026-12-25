@@ -80,6 +80,11 @@ class MeherSettings(context: Context) {
 
     fun hasGroqKey(): Boolean = groqKey.isNotBlank()
 
+    /** True once the first-run onboarding has been finished or skipped. */
+    var onboarded: Boolean
+        get() = prefs.getBoolean(KEY_ONBOARDED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ONBOARDED, value).apply()
+
     /**
      * The instruction Meher follows for every reply. Built from what the user
      * set in Settings so personality and language changes take effect at once.
@@ -129,6 +134,7 @@ class MeherSettings(context: Context) {
         private const val KEY_VOICE_SPEED = "voice_speed"
         private const val KEY_VOICE_LANGUAGE = "voice_language"
         private const val KEY_VOICE_NAME = "voice_name"
+        private const val KEY_ONBOARDED = "onboarded"
 
         val GROQ_MODELS = listOf(
             "openai/gpt-oss-120b",
