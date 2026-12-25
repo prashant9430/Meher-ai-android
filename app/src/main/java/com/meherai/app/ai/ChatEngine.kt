@@ -80,6 +80,54 @@ class ChatEngine(
         }
     }
 
+    /** Drops the last Meher reply and asks again for the same user message. */
+    suspend fun regenerate() {
+        if (sending.value) return
+        val history = dao.observeAll().first()
+        val lastReply = history.lastOrNull { it.sender != "user" } ?: return
+        val lastUser = history.lastOrNull { it.sender == "user" } ?: return
+        dao.deleteById(lastReply.id)
+        error.value = null
+        val key = settings.groqKey
+        if (key.isBlank()) {
+            error.value = "Pehle Groq API key daalein: Settings > Connections."
+            return
+        }
+        sending.value = true
+        streaming.value = ""
+        try {
+            val context = dao.observeAll().first().takeLast(HISTORY_LIMIT)
+            val messages = ArrayList<GroqClient.Message>(context.size + 1)
+            messages.add(GroqClient.Message("system", settings.systemPrompt()))
+            context.forEach { message ->
+                messages.add(
+                    GroqClient.Message(
+                        if (message.sender == "user") "user" else "assistant",
+                        message.text
+                    )
+                )
+            }
+            if (context.none { it.id == lastUser.id }) {
+                messages.add(GroqClient.Message("user", lastUser.text))
+            }
+            val builder = StringBuilder()
+            when (val result = client.chatStream(key, settings.groqModel, messages) { piece ->
+                builder.append(piece)
+                streaming.value = builder.toString()
+            }) {
+                is GroqClient.Result.Ok -> dao.insert(ChatMessage(text = result.text, sender = "meher"))
+                is GroqClient.Result.Failure -> {
+                    val partial = builder.toString().trim()
+                    if (partial.isNotEmpty()) dao.insert(ChatMessage(text = partial, sender = "meher"))
+                    error.value = result.message
+                }
+            }
+        } finally {
+            streaming.value = null
+            sending.value = false
+        }
+    }
+
     suspend fun testConnection(key: String): String {
         val trimmed = key.trim()
         if (trimmed.isBlank()) return "Pehle key daalein, phir test karein."
