@@ -54,6 +54,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -445,6 +450,8 @@ private fun ChatScreen(
     var showClearDialog by remember { mutableStateOf(false) }
     var copiedNotice by remember { mutableStateOf(false) }
     var showVoice by remember { mutableStateOf(false) }
+    var think by remember { mutableStateOf(false) }
+    var thinkingStart by remember { mutableLongStateOf(0L) }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -460,7 +467,11 @@ private fun ChatScreen(
         val value = draft.trim()
         if (value.isEmpty() || sending) return
         draft = ""
-        scope.launch { engine.send(value) }
+        scope.launch { engine.send(value, think) }
+    }
+
+    LaunchedEffect(sending) {
+        if (sending) thinkingStart = System.currentTimeMillis()
     }
 
     LaunchedEffect(messages.size, sending) {
@@ -523,11 +534,19 @@ private fun ChatScreen(
                 if (live != null && live.isNotEmpty()) {
                     item(key = "streaming") { StreamingBubble(live) }
                 } else if (sending) {
-                    item(key = "typing") { TypingBubble() }
+                    item(key = "typing") { ThinkingCard(thinkingStart) }
                 } else if (messages.lastOrNull()?.sender == "meher") {
                     item(key = "regenerate") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { scope.launch { engine.regenerate() } }) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                val lastUser = messages.lastOrNull { it.sender == "user" }
+                                if (lastUser != null) draft = lastUser.text
+                            }) {
+                                Icon(Icons.Default.Edit, null, tint = Muted, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Badlein", color = Muted, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { scope.launch { engine.regenerate(think) } }) {
                                 Icon(Icons.Default.Refresh, null, tint = Muted, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Dobara likhein", color = Muted, fontSize = 11.sp)
@@ -560,6 +579,32 @@ private fun ChatScreen(
         if (copiedNotice) {
             Text("Copy ho gaya", color = Gold, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
         }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(bottom = 6.dp)
+        ) {
+            FilterChip(
+                selected = think,
+                onClick = { think = !think },
+                label = { Text(if (think) "Sochna: on" else "Sochna", fontSize = 11.sp) },
+                leadingIcon = { Icon(Icons.Default.Psychology, null, modifier = Modifier.size(14.dp)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Panel,
+                    labelColor = Muted,
+                    iconColor = Muted,
+                    selectedContainerColor = Gold.copy(alpha = 0.18f),
+                    selectedLabelColor = Gold,
+                    selectedLeadingIconColor = Gold
+                )
+            )
+            AssistChip(
+                onClick = { showVoice = true },
+                label = { Text("Voice", fontSize = 11.sp) },
+                leadingIcon = { Icon(Icons.Default.Mic, null, modifier = Modifier.size(14.dp)) },
+                colors = AssistChipDefaults.assistChipColors(containerColor = Panel, labelColor = Muted, leadingIconContentColor = Muted)
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
             OutlinedTextField(
                 value = draft,
@@ -575,8 +620,14 @@ private fun ChatScreen(
                 )
             )
             Spacer(Modifier.width(6.dp))
-            IconButton(onClick = { submit() }, enabled = !sending) {
-                Icon(Icons.Default.Send, "Send", tint = if (sending) Muted else Gold)
+            if (sending) {
+                IconButton(onClick = { engine.stop() }) {
+                    Icon(Icons.Default.Stop, "Rokein", tint = Gold)
+                }
+            } else {
+                IconButton(onClick = { submit() }) {
+                    Icon(Icons.Default.Send, "Send", tint = Gold)
+                }
             }
         }
     }
@@ -686,6 +737,10 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             },
             color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
         )
+        if (session.isActive()) {
+            Spacer(Modifier.height(6.dp))
+            VoiceWaveform(speaking = state == VoiceSession.State.SPEAKING)
+        }
         Spacer(Modifier.height(10.dp))
         Box(
             Modifier.size(112.dp)
@@ -802,16 +857,122 @@ private fun TypingBubble() {
 
 @Composable
 private fun StreamingBubble(text: String) {
+    val shimmer = rememberInfiniteTransition(label = "caret")
+    val caretAlpha by shimmer.animateFloat(
+        initialValue = 0.15f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "caretAlpha"
+    )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
         Surface(
             color = Panel,
             shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, Gold.copy(alpha = 0.4f)),
             modifier = Modifier.widthIn(max = 300.dp)
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text(text + "\u258D", color = Color.White)
-                Text("Meher", color = Muted, fontSize = 9.sp)
+                Text(
+                    buildAnnotatedString {
+                        append(text)
+                        appendInlineContent("caret", "\u258D")
+                    },
+                    color = Color.White,
+                    inlineContent = mapOf(
+                        "caret" to InlineTextContent(
+                            Placeholder(12.sp, 17.sp, PlaceholderVerticalAlign.TextCenter)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(width = 7.dp, height = 15.dp)
+                                    .background(Gold.copy(alpha = caretAlpha), RoundedCornerShape(2.dp))
+                            )
+                        }
+                    )
+                )
+                Text("Meher likh rahi hai…", color = Muted, fontSize = 9.sp)
             }
+        }
+    }
+}
+
+/**
+ * Gold-tinted thinking card with a live timer. It shows while Meher prepares
+ * the answer and collapses the moment the first token arrives.
+ */
+@Composable
+private fun ThinkingCard(startedAt: Long) {
+    var elapsed by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(startedAt) {
+        val from = if (startedAt == 0L) System.currentTimeMillis() else startedAt
+        while (true) {
+            elapsed = System.currentTimeMillis() - from
+            delay(120)
+        }
+    }
+    val seconds = elapsed / 1000.0
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+        Surface(
+            color = Gold.copy(alpha = 0.10f),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Gold.copy(alpha = 0.35f)),
+            modifier = Modifier.widthIn(max = 300.dp)
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Soch raha hoon…", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(String.format("%.1fs", seconds), color = Muted, fontSize = 10.sp)
+                }
+                Spacer(Modifier.height(7.dp))
+                listOf(
+                    "Sawaal samajh raha hoon" to 0.0,
+                    "Jawab ke points chun raha hoon" to 0.9,
+                    "Likhna shuru kar raha hoon" to 2.0
+                ).forEach { pair ->
+                    val label = pair.first
+                    val visible = seconds >= pair.second
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
+                        Box(
+                            Modifier.size(4.dp).background(
+                                if (visible) Gold else Muted.copy(alpha = 0.35f), CircleShape
+                            )
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            label,
+                            color = if (visible) Color.White.copy(alpha = 0.9f) else Muted.copy(alpha = 0.55f),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceWaveform(speaking: Boolean) {
+    val motion = rememberInfiniteTransition(label = "wave")
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(30.dp)
+    ) {
+        repeat(9) { index ->
+            val height by motion.animateFloat(
+                initialValue = 0.2f, targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    tween(if (speaking) 300 else 620, delayMillis = index * 55, easing = FastOutSlowInEasing),
+                    RepeatMode.Reverse
+                ),
+                label = "bar$index"
+            )
+            Box(
+                Modifier.width(4.dp).height((30 * height).dp)
+                    .background(Gold.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
+            )
         }
     }
 }
