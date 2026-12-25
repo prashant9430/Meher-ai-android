@@ -32,20 +32,26 @@ private val ToolPanel = Color(0xFF151A2A)
 private val ToolGold = Color(0xFFE8C477)
 private val ToolMuted = Color(0xFFAAB1C4)
 
-private data class ToolEntry(val key: String, val title: String, val subtitle: String, val ready: Boolean)
+private data class ToolEntry(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val ready: Boolean,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
 
 private val tools = listOf(
-    ToolEntry("todo", "To-do List", "Kaam likhein aur tick karein", true),
-    ToolEntry("planner", "Daily Planner", "Aaj ke kaam ek jagah", true),
-    ToolEntry("notes", "Notes & Journal", "Soch, diary aur likhawat", true),
-    ToolEntry("mood", "Mood Journal", "Aaj ka mood aur ek line", true),
-    ToolEntry("story", "Stories & Storytelling", "AI se kahani likhwayein", true),
-    ToolEntry("poem", "Poetry & Shayari", "AI se shayari banwayein", true),
-    ToolEntry("quiz", "Quiz, Puzzle & Paheli", "AI se 5 sawaal ka quiz", true),
-    ToolEntry("dashboard", "Personal Dashboard", "Aapka poora hisaab", true),
-    ToolEntry("sketch", "Sketch Studio", "Agle update me", false),
-    ToolEntry("image", "Image Visualizer", "Agle update me", false),
-    ToolEntry("creative", "Creative Studio", "Agle update me", false)
+    ToolEntry("todo", "To-do List", "Kaam likhein aur tick karein", true, Icons.Default.Checklist),
+    ToolEntry("planner", "Daily Planner", "Aaj ke kaam ek jagah", true, Icons.Default.Today),
+    ToolEntry("notes", "Notes & Journal", "Soch, diary aur likhawat", true, Icons.Default.EditNote),
+    ToolEntry("mood", "Mood Journal", "Aaj ka mood aur ek line", true, Icons.Default.Mood),
+    ToolEntry("story", "Stories & Storytelling", "AI se kahani likhwayein", true, Icons.Default.AutoStories),
+    ToolEntry("poem", "Poetry & Shayari", "AI se shayari banwayein", true, Icons.Default.FormatQuote),
+    ToolEntry("quiz", "Quiz, Puzzle & Paheli", "AI se 5 sawaal ka quiz", true, Icons.Default.Quiz),
+    ToolEntry("dashboard", "Personal Dashboard", "Aapka poora hisaab", true, Icons.Default.Insights),
+    ToolEntry("sketch", "Sketch Studio", "Agle update me", false, Icons.Default.Brush),
+    ToolEntry("image", "Image Visualizer", "Agle update me", false, Icons.Default.Image),
+    ToolEntry("creative", "Creative Studio", "Agle update me", false, Icons.Default.Palette)
 )
 
 @Composable
@@ -57,7 +63,7 @@ fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
     ) {
         item {
             Text("Function", color = ToolGold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("Aapke tools, ek jagah.", color = ToolMuted, fontSize = 13.sp)
+            Text("Working tools — sab phone me save, AI wale Groq se.", color = ToolMuted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
         }
         items(tools) { tool ->
@@ -67,7 +73,7 @@ fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth().clickable(enabled = tool.ready) { onOpen(tool.key) }
             ) {
                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = if (tool.ready) ToolGold else ToolMuted)
+                    Icon(tool.icon, null, tint = if (tool.ready) ToolGold else ToolMuted)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(tool.title, color = if (tool.ready) Color.White else ToolMuted, fontWeight = FontWeight.SemiBold)

@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -489,7 +490,19 @@ private fun ChatScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(30.dp))
                     Spacer(Modifier.height(10.dp))
-                    Text("Apni pehli baat likhein.", color = Muted)
+                    Text("Kya karna hai? Neeche se chunein ya likhein.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(14.dp))
+                    listOf("Aaj ka plan banao", "Shayari likho", "Quiz do", "Kuch samjhao").chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                            row.forEach { suggestion ->
+                                OutlinedButton(
+                                    onClick = { scope.launch { engine.send(suggestion) } },
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                                ) { Text(suggestion, fontSize = 11.sp) }
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -510,6 +523,16 @@ private fun ChatScreen(
                     item(key = "streaming") { StreamingBubble(live) }
                 } else if (sending) {
                     item(key = "typing") { TypingBubble() }
+                } else if (messages.lastOrNull()?.sender == "meher") {
+                    item(key = "regenerate") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { scope.launch { engine.regenerate() } }) {
+                                Icon(Icons.Default.Refresh, null, tint = Muted, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Dobara likhein", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -727,10 +750,16 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
 @Composable
 private fun MessageBubble(message: ChatMessage, onCopy: () -> Unit = {}) {
     val isUser = message.sender == "user"
+    val shape = if (isUser) {
+        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp)
+    } else {
+        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 6.dp, bottomEnd = 18.dp)
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
         Surface(
-            color = if (isUser) Color(0xFF34304A) else Panel,
-            shape = RoundedCornerShape(18.dp),
+            color = if (isUser) Color(0xFF34304A) else Color(0xFF1A2033),
+            shape = shape,
+            border = if (isUser) null else BorderStroke(1.dp, Gold.copy(alpha = 0.22f)),
             modifier = Modifier.widthIn(max = 300.dp).clickable { onCopy() }
         ) {
             Column(Modifier.padding(12.dp)) {
