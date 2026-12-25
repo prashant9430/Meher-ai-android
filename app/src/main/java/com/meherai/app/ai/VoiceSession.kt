@@ -53,7 +53,7 @@ class VoiceSession {
     fun isActive(): Boolean = state.value == State.CONNECTING ||
         state.value == State.LISTENING || state.value == State.SPEAKING
 
-    fun connect(apiKey: String, systemPrompt: String) {
+    fun connect(apiKey: String, systemPrompt: String, voiceName: String = VOICE) {
         if (isActive()) return
         error.value = null
         userText.value = ""
@@ -75,7 +75,7 @@ class VoiceSession {
                             put("speechConfig", JSONObject().apply {
                                 put("voiceConfig", JSONObject().apply {
                                     put("prebuiltVoiceConfig", JSONObject().apply {
-                                        put("voiceName", VOICE)
+                                        put("voiceName", voiceName.ifBlank { VOICE })
                                     })
                                 })
                             })
@@ -307,7 +307,16 @@ class VoiceSession {
         private const val ENDPOINT =
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         private const val MODEL = "models/gemini-live-1"
-        private const val VOICE = "Aoede"
+        const val VOICE = "Aoede"
+        val VOICES = listOf(
+            "Aoede" to "Aoede — soft, warm",
+            "Kore" to "Kore — clear, steady",
+            "Puck" to "Puck — upbeat",
+            "Charon" to "Charon — deep",
+            "Leda" to "Leda — young",
+            "Orus" to "Orus — firm",
+            "Zephyr" to "Zephyr — bright"
+        )
         private const val MIC_RATE = 16000
         private const val OUT_RATE = 24000
         private const val CHUNK_BYTES = 3200 // 100 ms of 16 kHz 16-bit mono
