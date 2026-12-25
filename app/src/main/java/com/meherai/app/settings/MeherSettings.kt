@@ -61,6 +61,23 @@ class MeherSettings(context: Context) {
         get() = prefs.getString(KEY_VOICE_LANGUAGE, "Auto Detect") ?: "Auto Detect"
         set(value) = prefs.edit().putString(KEY_VOICE_LANGUAGE, value).apply()
 
+    /** Gemini Live prebuilt voice. Used when a voice session starts. */
+    var voiceName: String
+        get() = prefs.getString(KEY_VOICE_NAME, "Aoede")?.ifBlank { "Aoede" } ?: "Aoede"
+        set(value) = prefs.edit().putString(KEY_VOICE_NAME, value.ifBlank { "Aoede" }).apply()
+
+    /** Instruction used for spoken replies: system prompt plus voice language. */
+    fun voicePrompt(): String {
+        val base = systemPrompt()
+        return when (voiceLanguage) {
+            "Hindi" -> base + "\nSpeak in simple Hindi."
+            "Hinglish" -> base + "\nSpeak in Hinglish (Hindi in Roman script mixed with English)."
+            "English" -> base + "\nSpeak in simple English."
+            "Urdu" -> base + "\nSpeak in simple Urdu."
+            else -> base
+        }
+    }
+
     fun hasGroqKey(): Boolean = groqKey.isNotBlank()
 
     /**
@@ -111,6 +128,7 @@ class MeherSettings(context: Context) {
         private const val KEY_PERSONALITY = "custom_personality"
         private const val KEY_VOICE_SPEED = "voice_speed"
         private const val KEY_VOICE_LANGUAGE = "voice_language"
+        private const val KEY_VOICE_NAME = "voice_name"
 
         val GROQ_MODELS = listOf(
             "openai/gpt-oss-120b",
