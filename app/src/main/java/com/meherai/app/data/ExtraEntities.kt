@@ -20,6 +20,15 @@ data class TaskItem(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "reminders")
+data class Reminder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val at: Long,
+    val done: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "moods")
 data class MoodEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

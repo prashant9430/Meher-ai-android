@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [ChatMessage::class, Note::class, TaskItem::class, MoodEntry::class],
-    version = 2,
+    entities = [ChatMessage::class, Note::class, TaskItem::class, MoodEntry::class, Reminder::class],
+    version = 3,
     exportSchema = false
 )
 abstract class MeherDatabase : RoomDatabase() {
@@ -17,6 +17,7 @@ abstract class MeherDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun taskDao(): TaskDao
     abstract fun moodDao(): MoodDao
+    abstract fun reminderDao(): ReminderDao
 
     companion object {
         @Volatile private var INSTANCE: MeherDatabase? = null
@@ -46,6 +47,21 @@ abstract class MeherDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2 -> v3 adds the reminders table. Existing chat history, notes,
+         * tasks and moods are untouched.
+         */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `reminders` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`text` TEXT NOT NULL, `at` INTEGER NOT NULL, " +
+                        "`done` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): MeherDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -53,7 +69,7 @@ abstract class MeherDatabase : RoomDatabase() {
                     MeherDatabase::class.java,
                     "meher_ai_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }
