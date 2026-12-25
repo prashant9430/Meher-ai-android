@@ -15,4 +15,7 @@ interface ChatMessageDao {
 
     @Query("DELETE FROM chat_messages")
     suspend fun clearAll()
+
+    @Query("DELETE FROM chat_messages WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }
