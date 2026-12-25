@@ -97,6 +97,7 @@ fun MeherApp(db: MeherDatabase, context: Context) {
     val writer = remember { WriterEngine(settings) }
     var selected by remember { mutableStateOf("HOME") }
     var splashVisible by remember { mutableStateOf(true) }
+    var onboarded by remember { mutableStateOf(settings.onboarded || settings.hasGroqKey()) }
     LaunchedEffect(Unit) {
         // Room is already opened by MainActivity. Keep the branded intro brief,
         // then reveal the app instead of leaving users on an endless fake loader.
@@ -109,6 +110,11 @@ fun MeherApp(db: MeherDatabase, context: Context) {
     )) {
         if (splashVisible) {
             CosmicSplashScreen()
+        } else if (!onboarded) {
+            OnboardingScreen(settings, engine) {
+                onboarded = true
+                selected = "CHAT"
+            }
         } else Scaffold(
             containerColor = Ink,
             bottomBar = {
@@ -455,6 +461,7 @@ private fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val haptic = rememberMeherHaptic()
 
     LaunchedEffect(copiedNotice) {
         if (copiedNotice) {
@@ -467,11 +474,17 @@ private fun ChatScreen(
         val value = draft.trim()
         if (value.isEmpty() || sending) return
         draft = ""
+        haptic(true)
         scope.launch { engine.send(value, think) }
     }
 
     LaunchedEffect(sending) {
         if (sending) thinkingStart = System.currentTimeMillis()
+    }
+
+    // A soft tick when her reply lands.
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty() && messages.last().sender != "user") haptic(false)
     }
 
     LaunchedEffect(messages.size, sending) {
@@ -502,7 +515,7 @@ private fun ChatScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(30.dp))
                     Spacer(Modifier.height(10.dp))
-                    Text("Kya karna hai? Neeche se chunein ya likhein.", color = Muted, fontSize = 12.sp)
+                    Text("Boliye, kya karna hai? Main sun rahi hoon.", color = Muted, fontSize = 13.sp)
                     Spacer(Modifier.height(14.dp))
                     listOf("Aaj ka plan banao", "Shayari likho", "Quiz do", "Kuch samjhao").chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -621,7 +634,7 @@ private fun ChatScreen(
             )
             Spacer(Modifier.width(6.dp))
             if (sending) {
-                IconButton(onClick = { engine.stop() }) {
+                IconButton(onClick = { haptic(true); engine.stop() }) {
                     Icon(Icons.Default.Stop, "Rokein", tint = Gold)
                 }
             } else {
@@ -811,7 +824,10 @@ private fun MessageBubble(message: ChatMessage, onCopy: () -> Unit = {}) {
     } else {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 6.dp, bottomEnd = 18.dp)
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+    ) {
         Surface(
             color = if (isUser) Color(0xFF34304A) else Color(0xFF1A2033),
             shape = shape,
