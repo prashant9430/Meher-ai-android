@@ -15,7 +15,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -131,12 +135,21 @@ fun MeherApp(db: MeherDatabase, context: Context) {
                 }
             }
         ) { padding ->
-            when (selected) {
-                "HOME" -> HomeScreen(Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" }, settings.hasGroqKey())
-                "CHAT" -> ChatScreen(dao, engine, settings, Modifier.padding(padding), { selected = "SETTING" })
-                "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
-                "FUNCTION" -> FunctionScreen(db, writer, Modifier.padding(padding))
-                "SETTING" -> SettingsScreen(context, settings, engine, dao, Modifier.padding(padding))
+            AnimatedContent(
+                targetState = selected,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInHorizontally(tween(320)) { full -> full / 14 })
+                        .togetherWith(fadeOut(tween(150)))
+                },
+                label = "tabContent"
+            ) { tab ->
+                when (tab) {
+                    "HOME" -> HomeScreen(db, Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" }, settings.hasGroqKey())
+                    "CHAT" -> ChatScreen(dao, engine, settings, Modifier.padding(padding), { selected = "SETTING" })
+                    "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
+                    "FUNCTION" -> FunctionScreen(db, writer, Modifier.padding(padding))
+                    else -> SettingsScreen(context, settings, engine, dao, Modifier.padding(padding))
+                }
             }
         }
     }
@@ -186,7 +199,7 @@ private fun CosmicSplashScreen() {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("MEHER AI", color = Gold, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
                 Spacer(Modifier.height(6.dp))
-                Text("YOUR SMART AI COMPANION", color = Color(0xFFD8CDEB), fontSize = 10.sp, letterSpacing = 2.2.sp)
+                Text("ADVANCED AI ASSISTANT", color = Color(0xFFD8CDEB), fontSize = 10.sp, letterSpacing = 2.2.sp)
                 Spacer(Modifier.height(13.dp))
                 Box(Modifier.width(92.dp).height(2.dp).background(
                     Brush.horizontalGradient(listOf(Color.Transparent, Gold, Color(0xFF9A62FF), Color.Transparent)), RoundedCornerShape(50)
@@ -209,9 +222,9 @@ private fun CosmicSplashScreen() {
                         .background(Color(0x665D2DAD).copy(alpha = glow), RoundedCornerShape(50)))
                 }
                 Spacer(Modifier.height(25.dp))
-                Text("Hello, I'm Meher", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text("Meher AI", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(5.dp))
-                Text("A little magic, just for your day.", color = Color(0xFFBDB5D0), fontSize = 13.sp)
+                Text("Chat · Voice · Tools, ready in a moment.", color = Color(0xFFBDB5D0), fontSize = 13.sp)
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -220,7 +233,7 @@ private fun CosmicSplashScreen() {
                         modifier = Modifier.size(24.dp), color = Gold, strokeWidth = 2.5.dp,
                         trackColor = Color(0xFF38294F)
                     )
-                    Text("Preparing your AI world…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Starting Meher…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.height(17.dp))
                 Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFF332447))) {
@@ -228,83 +241,175 @@ private fun CosmicSplashScreen() {
                         .background(Brush.horizontalGradient(listOf(Gold, Color(0xFFFFDCA0), Color(0xFF9C62FF))), RoundedCornerShape(50)))
                 }
                 Spacer(Modifier.height(17.dp))
-                Text("DREAM  •  CHAT  •  CREATE  •  EXPLORE", color = Color(0xFF9E93B7), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                Text("CHAT  •  VOICE  •  TOOLS  •  CREATE", color = Color(0xFF9E93B7), fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
         }
     }
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, openChat: () -> Unit, openFunctions: () -> Unit, aiConnected: Boolean = false) {
+private fun HomeScreen(
+    db: MeherDatabase,
+    modifier: Modifier,
+    openChat: () -> Unit,
+    openFunctions: () -> Unit,
+    aiConnected: Boolean = false
+) {
+    val messages by db.chatMessageDao().observeAll().collectAsState(initial = emptyList())
+    val tasks by db.taskDao().observeAll().collectAsState(initial = emptyList())
+    val notes by db.noteDao().observeAll().collectAsState(initial = emptyList())
+
     LazyColumn(
         modifier = modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF15182A), Ink, Ink)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF12162A), Ink, Ink)))
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 30.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(17.dp)
+        contentPadding = PaddingValues(top = 26.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            AnimatedVisibility(visible = true, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { -it / 4 }, animationSpec = tween(500))) {
-                Column {
-            Text("MEHER AI", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Spacer(Modifier.height(9.dp))
-            Text("Hello, welcome back.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-            Text("Your personal AI space.", color = Muted, fontSize = 14.sp)
+            Column {
+                Text("MEHER AI", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Advanced AI assistant", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(9.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(7.dp).background(
+                            if (aiConnected) Color(0xFF4ADE80) else Color(0xFFF59E0B), CircleShape
+                        )
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        if (aiConnected) "Groq connected · ready"
+                        else "Groq key chahiye — Settings > Connections",
+                        color = Muted, fontSize = 11.sp
+                    )
                 }
             }
         }
+        item { HeroCard(openChat) }
         item {
-            val pulse = rememberInfiniteTransition(label = "meherOrbPulse")
-            val orbScale by pulse.animateFloat(
-                initialValue = 0.94f, targetValue = 1.08f,
-                animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "orbScale"
-            )
-            val glowAlpha by pulse.animateFloat(
-                initialValue = 0.20f, targetValue = 0.55f,
-                animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "orbGlow"
-            )
-            AnimatedVisibility(visible = true, enter = fadeIn(tween(700)) + slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(650))) {
-            Box(
-                Modifier.fillMaxWidth().height(185.dp).background(
-                    Brush.linearGradient(listOf(Color(0xFF34304A), Color(0xFF171D31), Color(0xFF242034))),
-                    RoundedCornerShape(28.dp)
-                ), contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(92.dp).graphicsLayer { scaleX = orbScale; scaleY = orbScale }) {
-                        Box(Modifier.fillMaxSize().background(Gold.copy(alpha = glowAlpha * 0.22f), RoundedCornerShape(50)))
-                        Box(Modifier.align(Alignment.Center).size(76.dp).background(Color(0x33E8C477), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(35.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Meher", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Ready when you are", color = Muted, fontSize = 13.sp)
-                }
-            }
-            }
-        }
-        item {
-            SectionTitle("QUICK ACTIONS")
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                QuickAction("Start chat", Icons.Default.Chat, Modifier.weight(1f), openChat)
-                QuickAction("Open functions", Icons.Default.AutoAwesome, Modifier.weight(1f), openFunctions)
+                StatCard("Messages", messages.size.toString(), Modifier.weight(1f))
+                StatCard("Baaki kaam", tasks.count { !it.done }.toString(), Modifier.weight(1f))
+                StatCard("Notes", notes.size.toString(), Modifier.weight(1f))
             }
         }
         item {
-            SectionTitle("YOUR SPACE")
-            InfoCard("To-do & Planner", "Kaam, aaj ka plan — Function tab me", openFunctions)
-            InfoCard("Notes & Mood", "Diary, notes aur mood journal", openFunctions)
-            InfoCard("AI kahani & shayari", "Topic dein, AI likhegi", openFunctions)
+            SectionTitle("TOOLS")
+            Spacer(Modifier.height(9.dp))
+            ToolTileRow(
+                listOf(
+                    Triple("To-do & Planner", Icons.Default.Checklist, openFunctions),
+                    Triple("Notes & Journal", Icons.Default.EditNote, openFunctions)
+                )
+            )
+            Spacer(Modifier.height(9.dp))
+            ToolTileRow(
+                listOf(
+                    Triple("AI kahani & shayari", Icons.Default.AutoAwesome, openFunctions),
+                    Triple("Mood & Quiz", Icons.Default.Mood, openFunctions)
+                )
+            )
         }
         item {
             Text(
-                if (aiConnected) "AI ready · Groq connected. Chat tab me baat karein."
-                else "AI reply band hai. Settings > Connections me apni free Groq key daalein.",
-                color = if (aiConnected) Gold else Muted, fontSize = 11.sp
+                "Voice: Chat tab ke mic se bol ke baat karein (Gemini key chahiye).",
+                color = Muted, fontSize = 11.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(openChat: () -> Unit) {
+    val pulse = rememberInfiniteTransition(label = "heroPulse")
+    val glow by pulse.animateFloat(
+        initialValue = 0.18f, targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "heroGlow"
+    )
+    val ring by pulse.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(16000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "heroRing"
+    )
+    Box(
+        Modifier.fillMaxWidth().height(212.dp)
+            .background(
+                Brush.linearGradient(listOf(Color(0xFF2A2440), Color(0xFF151B2E), Color(0xFF211C33))),
+                RoundedCornerShape(28.dp)
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(Gold.copy(alpha = 0.55f), Color(0xFF6D5BD0).copy(alpha = 0.35f), Color.Transparent)
+                ),
+                RoundedCornerShape(28.dp)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer { rotationZ = ring }
+                        .border(
+                            1.dp,
+                            Brush.sweepGradient(
+                                listOf(Color.Transparent, Gold.copy(alpha = glow), Color.Transparent)
+                            ),
+                            CircleShape
+                        )
+                )
+                Box(
+                    Modifier.size(70.dp).background(Color(0x22E8C477), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = Gold, modifier = Modifier.size(32.dp))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Meher AI", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Chat · Voice · Tools", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = openChat,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+            ) { Text("Chat shuru karein", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(vertical = 14.dp, horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun ToolTileRow(tiles: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        tiles.forEach { (title, icon, onClick) ->
+            Card(
+                modifier = Modifier.weight(1f).clickable { onClick() },
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Icon(icon, null, tint = Gold, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -802,7 +907,7 @@ private fun SettingsScreen(context: Context, settings: MeherSettings, engine: Ch
                 "Voice & Language" -> VoiceSettings(prefs)
                 "Chats & Memory" -> ChatsMemorySettings(dao)
                 "App Settings" -> InfoSettings("Look & Feel, themes, orb and character selection, motion controls, voice keyboard, broadcast rooms and phone-control permissions are scheduled for implementation. No system controls or overlays are active in this build.")
-                "About" -> InfoSettings("Meher AI · Version 1.0.0. Text chat Groq AI se (live streaming), voice Gemini Live se, aur Function tab ke tools (to-do, planner, notes, mood, AI kahani/shayari/quiz) — sab phone me hi save. Sirf aapke messages aur jawab AI providers ko jaate hain. API keys aapke phone me save hoti hain aur repo me kabhi nahi jaati.")
+                "About" -> InfoSettings("Meher AI · Version 1.1.0. Ek advanced AI assistant: Groq se live text chat, Gemini Live se voice, aur Function tab ke working tools (to-do, planner, notes, mood, AI kahani/shayari/quiz). Data phone me hi rehta hai; sirf aapke messages aur jawab AI providers ko jaate hain. API keys phone me save hoti hain, repo me kabhi nahi.")
             }
         }
     }
@@ -846,7 +951,17 @@ private fun ProfileSettings(prefs: android.content.SharedPreferences) {
 @Composable
 private fun AssistantSettings(prefs: android.content.SharedPreferences) {
     var assistantName by remember { mutableStateOf(prefs.getString("assistant_name", "Meher") ?: "Meher") }
-    var mode by remember { mutableStateOf(prefs.getString("assistant_mode", "Meher Mode") ?: "Meher Mode") }
+    var mode by remember {
+        val saved = prefs.getString("assistant_mode", "Balanced") ?: "Balanced"
+        mutableStateOf(
+            when (saved) {
+                "Meher Mode" -> "Balanced"
+                "Best Friend Mode" -> "Friendly"
+                "Custom Personality" -> "Custom"
+                else -> saved
+            }
+        )
+    }
     var language by remember { mutableStateOf(prefs.getString("assistant_language", "Auto Detect") ?: "Auto Detect") }
     var personality by remember { mutableStateOf(prefs.getString("custom_personality", "") ?: "") }
     var status by remember { mutableStateOf("") }
@@ -858,7 +973,7 @@ private fun AssistantSettings(prefs: android.content.SharedPreferences) {
             modifier = Modifier.fillMaxWidth(), label = { Text("Assistant name") }, singleLine = true
         )
         Text("Personality", color = Gold, fontWeight = FontWeight.SemiBold)
-        listOf("Meher Mode", "Best Friend Mode", "Custom Personality").forEach { option ->
+        listOf("Balanced", "Friendly", "Custom").forEach { option ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(
                     selected = mode == option,
@@ -868,7 +983,7 @@ private fun AssistantSettings(prefs: android.content.SharedPreferences) {
                 Text(option, color = Color.White)
             }
         }
-        if (mode == "Custom Personality") {
+        if (mode == "Custom") {
             OutlinedTextField(
                 value = personality, onValueChange = { personality = it; status = "" },
                 modifier = Modifier.fillMaxWidth(),
@@ -904,7 +1019,7 @@ private fun AssistantSettings(prefs: android.content.SharedPreferences) {
         OutlinedButton(onClick = {
             prefs.edit().remove("assistant_name").remove("assistant_mode")
                 .remove("assistant_language").remove("custom_personality").apply()
-            assistantName = "Meher"; mode = "Meher Mode"; language = "Auto Detect"; personality = ""
+            assistantName = "Meher"; mode = "Balanced"; language = "Auto Detect"; personality = ""
             status = "Assistant settings reset to defaults."
         }) { Text("Reset to defaults", color = Color.White) }
         if (status.isNotBlank()) Text(status, color = Gold, fontSize = 12.sp)
