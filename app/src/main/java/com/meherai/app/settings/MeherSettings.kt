@@ -10,13 +10,55 @@ import android.content.SharedPreferences
  */
 class MeherSettings(context: Context) {
 
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    init {
+        // Keys must survive updates. SharedPreferences already does; this file
+        // copy also restores them if the prefs are ever wiped.
+        restoreKeysIfMissing()
+    }
+
+    private fun backupFile() = java.io.File(appContext.filesDir, "meher_keys.bak")
+
+    private fun backupKeys() {
+        try {
+            backupFile().writeText(
+                (prefs.getString(KEY_GROQ_KEY, "") ?: "") + "\n" +
+                    (prefs.getString(KEY_GEMINI_KEY, "") ?: "")
+            )
+        } catch (e: Exception) {
+            // a missing backup is not worth failing a save over
+        }
+    }
+
+    private fun restoreKeysIfMissing() {
+        try {
+            val groqMissing = (prefs.getString(KEY_GROQ_KEY, "") ?: "").isBlank()
+            val geminiMissing = (prefs.getString(KEY_GEMINI_KEY, "") ?: "").isBlank()
+            if (!groqMissing && !geminiMissing) return
+            val file = backupFile()
+            if (!file.exists()) return
+            val lines = file.readLines()
+            val groq = lines.getOrNull(0)?.trim().orEmpty()
+            val gemini = lines.getOrNull(1)?.trim().orEmpty()
+            val editor = prefs.edit()
+            if (groqMissing && groq.isNotBlank()) editor.putString(KEY_GROQ_KEY, groq)
+            if (geminiMissing && gemini.isNotBlank()) editor.putString(KEY_GEMINI_KEY, gemini)
+            editor.apply()
+        } catch (e: Exception) {
+            // nothing to restore
+        }
+    }
 
     // ---- AI connections -------------------------------------------------
     var groqKey: String
         get() = prefs.getString(KEY_GROQ_KEY, "") ?: ""
-        set(value) = prefs.edit().putString(KEY_GROQ_KEY, value.trim()).apply()
+        set(value) {
+            prefs.edit().putString(KEY_GROQ_KEY, value.trim()).apply()
+            backupKeys()
+        }
 
     var groqModel: String
         get() = prefs.getString(KEY_GROQ_MODEL, DEFAULT_GROQ_MODEL) ?: DEFAULT_GROQ_MODEL
@@ -24,7 +66,10 @@ class MeherSettings(context: Context) {
 
     var geminiKey: String
         get() = prefs.getString(KEY_GEMINI_KEY, "") ?: ""
-        set(value) = prefs.edit().putString(KEY_GEMINI_KEY, value.trim()).apply()
+        set(value) {
+            prefs.edit().putString(KEY_GEMINI_KEY, value.trim()).apply()
+            backupKeys()
+        }
 
     // ---- Profile --------------------------------------------------------
     var profileName: String
