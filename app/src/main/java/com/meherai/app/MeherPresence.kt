@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** What Meher is doing right now. Drives her avatar's motion. */
-enum class Presence { IDLE, THINKING, SPEAKING }
+enum class Presence { IDLE, THINKING, SPEAKING, LISTENING }
 
 private val PresenceGold = Color(0xFFE8C477)
 

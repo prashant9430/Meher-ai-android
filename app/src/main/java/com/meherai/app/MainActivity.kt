@@ -786,6 +786,8 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
     val error by session.error.collectAsState()
     val level by session.level.collectAsState()
     var permissionDenied by remember { mutableStateOf(false) }
+    var use3d by remember { mutableStateOf(true) }
+    val haptic = rememberMeherHaptic()
     var keyMissing by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -863,9 +865,29 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             },
             color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
         )
-        if (session.isActive()) {
-            Spacer(Modifier.height(6.dp))
-            VoiceWaveform(speaking = state == VoiceSession.State.SPEAKING, level = level)
+        if (use3d) {
+            Spacer(Modifier.height(8.dp))
+            MeherStage(
+                state = when (state) {
+                    VoiceSession.State.SPEAKING -> Presence.SPEAKING
+                    VoiceSession.State.CONNECTING -> Presence.THINKING
+                    VoiceSession.State.LISTENING -> Presence.LISTENING
+                    else -> Presence.IDLE
+                },
+                level = level,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AssistChip(
+                onClick = { haptic(false); use3d = !use3d },
+                label = { Text(if (use3d) "3D: on" else "3D: off", fontSize = 11.sp) },
+                colors = AssistChipDefaults.assistChipColors(containerColor = Panel, labelColor = Muted)
+            )
+            if (session.isActive()) {
+                VoiceWaveform(speaking = state == VoiceSession.State.SPEAKING, level = level)
+            }
         }
         Spacer(Modifier.height(10.dp))
         Box(
