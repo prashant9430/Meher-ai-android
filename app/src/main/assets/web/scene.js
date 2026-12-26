@@ -36,7 +36,7 @@
   resize();
 
   var loader = new THREE.GLTFLoader();
-  loader.load('meher.glb', function (gltf) {
+  loader.load('meher3d.glb', function (gltf) {
     var root = gltf.scene;
     root.traverse(function (o) {
       if (o.isMesh) {
