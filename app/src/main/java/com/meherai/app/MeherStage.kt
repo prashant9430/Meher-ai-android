@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,6 +38,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
 import kotlinx.coroutines.delay
 
 /**
@@ -98,6 +102,9 @@ fun MeherStage(
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer { alpha = if (frameSeen) 1f else 0f },
                 factory = { context ->
+                    val assetLoader = WebViewAssetLoader.Builder()
+                        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+                        .build()
                     WebView(context).apply {
                         setBackgroundColor(AndroidColor.TRANSPARENT)
                         settings.javaScriptEnabled = true
@@ -106,7 +113,12 @@ fun MeherStage(
                         settings.allowFileAccessFromFileURLs = true
                         settings.allowUniversalAccessFromFileURLs = true
                         settings.mediaPlaybackRequiresUserGesture = false
-                        webViewClient = WebViewClient()
+                        webViewClient = object : WebViewClientCompat() {
+                            override fun shouldInterceptRequest(
+                                view: WebView,
+                                request: WebResourceRequest
+                            ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                        }
                         addJavascriptInterface(object {
                             @JavascriptInterface
                             fun frame() {
@@ -121,7 +133,8 @@ fun MeherStage(
                             @JavascriptInterface
                             fun progress(message: String) {}
                         }, "MeherAndroid")
-                        loadUrl("file:///android_asset/web/meher.html")
+                        // https origin, so fetch() inside the page works
+                        loadUrl("https://appassets.androidplatform.net/assets/web/meher.html")
                         webView = this
                     }
                 },

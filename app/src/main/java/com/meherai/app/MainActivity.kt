@@ -104,7 +104,7 @@ fun MeherApp(db: MeherDatabase, context: Context) {
         delay(2450)
         splashVisible = false
     }
-    MaterialTheme(colorScheme = darkColorScheme(
+    MaterialTheme(typography = MeherTypography, colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = Gold,
         onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
     )) {
@@ -258,7 +258,7 @@ private fun FloatingNavigationBar(selected: String, onSelect: (String) -> Unit) 
         Triple("SETTING", Icons.Default.Settings, "Setting")
     )
     Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(25.dp),
         color = Color(0xF21A1B2B),
         border = BorderStroke(1.dp, Color(0x338E69C8)),
@@ -297,8 +297,8 @@ private fun FloatingNavigationBar(selected: String, onSelect: (String) -> Unit) 
                     Text(
                         label,
                         color = if (active) Gold else Muted,
-                        fontSize = 9.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                        fontSize = 10.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                     )
                 }
             }
