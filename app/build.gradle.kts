@@ -13,11 +13,12 @@ android {
         applicationId = "com.meherai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.6.0"
+        versionCode = 19
+        versionName = "1.7.0"
     }
 
     buildFeatures { compose = true }
+
 
     // One fixed signing key for every build, so a new APK installs straight
     // over the previous one. This is a personal app key, kept in the repo on
