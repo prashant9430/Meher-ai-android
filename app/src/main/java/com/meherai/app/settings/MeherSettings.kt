@@ -66,57 +66,39 @@ class MeherSettings(context: Context) {
         get() = prefs.getString(KEY_VOICE_NAME, "Aoede")?.ifBlank { "Aoede" } ?: "Aoede"
         set(value) = prefs.edit().putString(KEY_VOICE_NAME, value.ifBlank { "Aoede" }).apply()
 
-    /** Instruction used for spoken replies: system prompt plus voice language. */
-    fun voicePrompt(): String {
-        val base = systemPrompt()
-        return when (voiceLanguage) {
-            "Hindi" -> base + "\nSpeak in simple Hindi."
-            "Hinglish" -> base + "\nSpeak in Hinglish (Hindi in Roman script mixed with English)."
-            "English" -> base + "\nSpeak in simple English."
-            "Urdu" -> base + "\nSpeak in simple Urdu."
-            else -> base
-        }
-    }
-
-    fun hasGroqKey(): Boolean = groqKey.isNotBlank()
-
     /** True once the first-run onboarding has been finished or skipped. */
     var onboarded: Boolean
         get() = prefs.getBoolean(KEY_ONBOARDED, false)
         set(value) = prefs.edit().putBoolean(KEY_ONBOARDED, value).apply()
 
+    fun hasGroqKey(): Boolean = groqKey.isNotBlank()
+
     /**
-     * The instruction Meher follows for every reply. Built from what the user
-     * set in Settings so personality and language changes take effect at once.
+     * The instruction Meher follows for every reply. The person herself lives
+     * in ai/Persona.kt so text and voice stay the same character.
      */
-    fun systemPrompt(): String {
-        val name = assistantName
-        val sb = StringBuilder()
-        sb.append("You are ").append(name)
-            .append(", the AI assistant inside the Meher AI Android app. You are capable and direct.\n")
-        when (assistantMode) {
-            "Friendly", "Best Friend Mode" ->
-                sb.append("Tone: friendly and casual, a little playful, simple everyday words. Stay useful, not chatty.\n")
-            "Custom", "Custom Personality" ->
-                if (personality.isNotBlank()) sb.append("Tone the user asked for: ").append(personality).append('\n')
-            else ->
-                sb.append("Tone: calm, precise and practical. Short answers, no filler, never preachy.\n")
-        }
-        when (assistantLanguage) {
-            "Hindi" -> sb.append("Always reply in simple Hindi (Devanagari script).\n")
-            "Hinglish" -> sb.append("Always reply in Hinglish (Hindi written in Roman script, mixed with common English words).\n")
-            "English" -> sb.append("Always reply in simple English.\n")
-            "Urdu" -> sb.append("Always reply in simple Urdu.\n")
-            else -> sb.append("Reply in the same language the user writes in. If the user writes Hinglish, answer in Hinglish.\n")
-        }
-        val who = profileName
-        if (who.isNotBlank()) sb.append("The user's name is ").append(who).append(". Address them by name sometimes.\n")
-        if (profileBio.isNotBlank()) sb.append("What you know about the user: ").append(profileBio).append('\n')
-        sb.append("Keep replies short and easy to read on a phone. Use plain text, no markdown tables or headings. ")
-        sb.append("Never invent facts about the user's life, appointments or accounts. ")
-        sb.append("If you are unsure, say so in one line instead of guessing.")
-        return sb.toString()
-    }
+    fun systemPrompt(): String = com.meherai.app.ai.Persona.systemPrompt(
+        assistantName = assistantName,
+        mode = assistantMode,
+        customTone = personality,
+        language = assistantLanguage,
+        userName = profileName,
+        aboutUser = profileBio
+    )
+
+    /** Voice prompt: the same person plus the rules for a spoken conversation. */
+    fun voicePrompt(): String = com.meherai.app.ai.Persona.voicePrompt(
+        assistantName = assistantName,
+        mode = assistantMode,
+        customTone = personality,
+        language = assistantLanguage,
+        userName = profileName,
+        aboutUser = profileBio
+    )
+
+    /** BCP-47 language for the speech engine, so she sounds Indian. */
+    fun speechLanguageCode(): String? =
+        com.meherai.app.ai.Persona.speechLanguageCode(assistantLanguage)
 
     companion object {
         const val FILE = "meher_settings"
