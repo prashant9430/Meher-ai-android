@@ -33,10 +33,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val ToolInk = Color(0xFF090B14)
-private val ToolPanel = Color(0xFF151A2A)
-private val ToolGold = Color(0xFFE8C477)
-private val ToolMuted = Color(0xFFAAB1C4)
+private val ToolInk = Color(0xFF140812)
+private val ToolPanel = Color(0xFF2A1220)
+private val ToolGold = Color(0xFFE9C77E)
+private val ToolMuted = Color(0xFFC9A9B8)
 
 private data class ToolEntry(
     val key: String,
@@ -107,7 +107,7 @@ fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .clickable { onOpen(tool.key) },
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF1B2031),
+                        color = Color(0xFF33182A),
                         border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.7f))
                     ) {
                         Column(
@@ -201,7 +201,7 @@ fun TodoTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Uni
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tasks, key = { it.id }) { task ->
-                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(20.dp)) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = task.done,
@@ -314,7 +314,7 @@ fun NotesTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Un
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(notes, key = { it.id }) { note ->
-                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(note.title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -384,7 +384,7 @@ fun MoodTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Uni
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(entries, key = { it.id }) { entry ->
-                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(20.dp)) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(entry.mood, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -445,7 +445,7 @@ fun WriterTool(
         if (output.isNotEmpty()) {
             LazyColumn(Modifier.weight(1f)) {
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = ToolPanel), shape = RoundedCornerShape(20.dp)) {
                         Text(output, color = Color.White, modifier = Modifier.padding(14.dp))
                     }
                 }
@@ -486,7 +486,7 @@ fun DashboardTool(db: MeherDatabase, onBack: () -> Unit) {
 private fun StatRow(label: String, value: String) {
     Card(
         colors = CardDefaults.cardColors(containerColor = ToolPanel),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

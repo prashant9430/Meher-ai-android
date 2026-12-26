@@ -52,10 +52,10 @@ import com.meherai.app.ai.GeminiKeyTest
 import com.meherai.app.settings.MeherSettings
 import kotlinx.coroutines.launch
 
-private val ConGold = Color(0xFFE8C477)
-private val ConInk = Color(0xFF090B14)
-private val ConPanel = Color(0xFF151A2A)
-private val ConMuted = Color(0xFFAAB1C4)
+private val ConGold = Color(0xFFE9C77E)
+private val ConInk = Color(0xFF140812)
+private val ConPanel = Color(0xFF2A1220)
+private val ConMuted = Color(0xFFC9A9B8)
 
 /**
  * Both keys, same pattern, in one place: what it is for, where to get it,
