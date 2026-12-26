@@ -38,6 +38,9 @@ class VoiceSession {
     val modelText = MutableStateFlow("")
     val error = MutableStateFlow<String?>(null)
 
+    /** 0f..1f loudness of whatever is happening right now: her voice or the user's. */
+    val level = MutableStateFlow(0f)
+
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -53,7 +56,12 @@ class VoiceSession {
     fun isActive(): Boolean = state.value == State.CONNECTING ||
         state.value == State.LISTENING || state.value == State.SPEAKING
 
-    fun connect(apiKey: String, systemPrompt: String, voiceName: String = VOICE) {
+    fun connect(
+        apiKey: String,
+        systemPrompt: String,
+        voiceName: String = VOICE,
+        languageCode: String? = null
+    ) {
         if (isActive()) return
         error.value = null
         userText.value = ""
@@ -73,6 +81,7 @@ class VoiceSession {
                         put("generationConfig", JSONObject().apply {
                             put("responseModalities", org.json.JSONArray().put("AUDIO"))
                             put("speechConfig", JSONObject().apply {
+                                if (!languageCode.isNullOrBlank()) put("languageCode", languageCode)
                                 put("voiceConfig", JSONObject().apply {
                                     put("prebuiltVoiceConfig", JSONObject().apply {
                                         put("voiceName", voiceName.ifBlank { VOICE })
@@ -122,6 +131,7 @@ class VoiceSession {
         if (root.has("setupComplete")) {
             state.value = State.LISTENING
             startMic(sessionScope)
+            greet()
             return
         }
         if (root.has("goAway")) {
@@ -165,6 +175,43 @@ class VoiceSession {
         }
     }
 
+    /** Meher says hello first, so the room is not silent when the mic opens. */
+    private fun greet() {
+        try {
+            val payload = JSONObject().apply {
+                put("clientContent", JSONObject().apply {
+                    put("turns", org.json.JSONArray().put(JSONObject().apply {
+                        put("role", "user")
+                        put("parts", org.json.JSONArray().put(JSONObject().apply {
+                            put("text", "(voice chat just opened - greet me in one short warm line and ask what I need)")
+                        }))
+                    }))
+                    put("turnComplete", true)
+                })
+            }
+            webSocket?.send(payload.toString())
+        } catch (e: Exception) {
+            // a missing greeting is not an error worth showing
+        }
+    }
+
+    /** Root-mean-square loudness of 16-bit PCM, normalised to 0..1. */
+    private fun rmsOf(bytes: ByteArray, length: Int): Float {
+        if (length < 2) return 0f
+        var sum = 0.0
+        var count = 0
+        var i = 0
+        while (i + 1 < length) {
+            val sample = ((bytes[i + 1].toInt() shl 8) or (bytes[i].toInt() and 0xFF)).toShort()
+            sum += sample.toDouble() * sample.toDouble()
+            count++
+            i += 2
+        }
+        if (count == 0) return 0f
+        val rms = Math.sqrt(sum / count)
+        return (rms / 6000.0).toFloat().coerceIn(0f, 1f)
+    }
+
     @SuppressLint("MissingPermission")
     private fun startMic(sessionScope: CoroutineScope) {
         if (micJob != null) return
@@ -195,6 +242,13 @@ class VoiceSession {
             while (micJob?.isActive == true) {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read > 0) {
+                    val loud = rmsOf(buffer, read)
+                    if (state.value == State.SPEAKING && loud > BARGE_IN_LEVEL) {
+                        // Barge-in: the moment the user speaks, her voice stops.
+                        stopPlayback()
+                        state.value = State.LISTENING
+                    }
+                    level.value = (loud * 2.2f).coerceIn(0f, 1f)
                     val encoded = Base64.encodeToString(buffer.copyOf(read), Base64.NO_WRAP)
                     val payload = JSONObject().apply {
                         put("realtimeInput", JSONObject().apply {
@@ -215,6 +269,7 @@ class VoiceSession {
         if (track == null) initTrack()
         val audioTrack = track ?: return
         try {
+            level.value = (rmsOf(bytes, bytes.size) * 2.2f).coerceIn(0f, 1f)
             audioTrack.write(bytes, 0, bytes.size)
             synchronized(pendingAudio) { pendingAudio.removeFirstOrNull() }
         } catch (e: Exception) {
@@ -298,6 +353,7 @@ class VoiceSession {
         }
         track = null
         synchronized(pendingAudio) { pendingAudio.clear() }
+        level.value = 0f
         scope?.cancel()
         scope = null
         if (state.value != State.ERROR) state.value = State.IDLE
@@ -307,6 +363,7 @@ class VoiceSession {
         private const val ENDPOINT =
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         private const val MODEL = "models/gemini-live-1"
+        private const val BARGE_IN_LEVEL = 0.18f
         const val VOICE = "Aoede"
         val VOICES = listOf(
             "Aoede" to "Aoede — soft, warm",
