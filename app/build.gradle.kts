@@ -13,8 +13,8 @@ android {
         applicationId = "com.meherai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.9.0"
+        versionCode = 22
+        versionName = "1.10.0"
     }
 
     buildFeatures { compose = true }
@@ -56,6 +56,10 @@ dependencies {
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Serves the app's assets over a https:// origin so the WebView's fetch()
+    // can load Meher's 3D model (file:// fetch is blocked by Chromium).
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
