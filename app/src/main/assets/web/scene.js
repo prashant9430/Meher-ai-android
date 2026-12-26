@@ -1,58 +1,118 @@
 /* Meher's voice-mode stage: a real glTF character in three.js.
-   Android drives it with MeherStage.set(state, level); nothing else touches it. */
+   Android drives it with MeherStage.set(state, level).
+   Every failure path reports back to MeherAndroid so the app can show the
+   reason instead of an empty panel. */
 (function () {
   var state = 'idle';
   var level = 0;
   var targetLevel = 0;
   var head = null, neck = null, mouthMeshes = [], smileMeshes = [];
   var t0 = performance.now();
+  var reported = false;
+  var frames = 0;
 
-  var scene = new THREE.Scene();
-  var camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
-  camera.position.set(0, 1.45, 1.35);
-  camera.lookAt(new THREE.Vector3(0, 1.42, 0));
+  function bridge(name, arg) {
+    try {
+      if (window.MeherAndroid && window.MeherAndroid[name]) window.MeherAndroid[name](arg || '');
+    } catch (e) { /* bridge missing: nothing else to do */ }
+  }
+  function fail(msg) {
+    if (reported) return;
+    reported = true;
+    bridge('failed', String(msg).slice(0, 300));
+  }
+  window.onerror = function (message, source, line) {
+    fail('JS: ' + message + ' @' + line);
+    return false;
+  };
+  window.addEventListener('unhandledrejection', function (e) {
+    fail('promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+  });
 
-  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
-  document.getElementById('stage').appendChild(renderer.domElement);
+  function webglAvailable() {
+    try {
+      var c = document.createElement('canvas');
+      var gl = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
+      return !!gl;
+    } catch (e) { return false; }
+  }
 
-  var key = new THREE.DirectionalLight(0xffe2b0, 2.1);
-  key.position.set(0.6, 1.8, 1.4);
+  if (!webglAvailable()) {
+    fail('WebGL is not available in this WebView');
+    return;
+  }
+  if (typeof THREE === 'undefined') {
+    fail('three.js did not load');
+    return;
+  }
+
+  var scene, camera, renderer;
+  try {
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+    camera.position.set(0, 1.45, 1.35);
+    camera.lookAt(new THREE.Vector3(0, 1.42, 0));
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+    document.getElementById('stage').appendChild(renderer.domElement);
+  } catch (e) {
+    fail('renderer: ' + (e && e.message ? e.message : e));
+    return;
+  }
+
+  var key = new THREE.DirectionalLight(0xffe2b0, 2.4);
+  key.position.set(0.6, 1.9, 1.4);
   scene.add(key);
-  var rim = new THREE.DirectionalLight(0x9c7bff, 0.9);
-  rim.position.set(-1.2, 1.4, -0.8);
-  scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xfff0d0, 0x1a1526, 1.1));
+  var fill = new THREE.DirectionalLight(0x9c7bff, 1.0);
+  fill.position.set(-1.2, 1.4, -0.6);
+  scene.add(fill);
+  scene.add(new THREE.HemisphereLight(0xfff0d0, 0x241c33, 1.4));
 
   function resize() {
-    var w = window.innerWidth, h = window.innerHeight;
-    renderer.setSize(w, h);
+    var host = document.getElementById('stage');
+    var w = host.clientWidth || window.innerWidth || 1;
+    var h = host.clientHeight || window.innerHeight || 1;
+    renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
-  resize();
+  setTimeout(resize, 50);
+  setTimeout(resize, 400);
 
   var loader = new THREE.GLTFLoader();
   loader.load('meher3d.glb', function (gltf) {
-    var root = gltf.scene;
-    root.traverse(function (o) {
-      if (o.isMesh) {
-        o.frustumCulled = false;
-        if (o.morphTargetDictionary) {
-          if (o.morphTargetDictionary.mouthOpen !== undefined) mouthMeshes.push(o);
-          if (o.morphTargetDictionary.mouthSmile !== undefined) smileMeshes.push(o);
+    try {
+      var root = gltf.scene;
+      var box = new THREE.Box3().setFromObject(root);
+      var size = new THREE.Vector3();
+      box.getSize(size);
+      var height = size.y || 1.7;
+      // frame the upper body regardless of the model's own scale
+      camera.position.set(0, height * 0.85, height * 0.80);
+      camera.lookAt(new THREE.Vector3(0, height * 0.83, 0));
+      camera.updateProjectionMatrix();
+
+      root.traverse(function (o) {
+        if (o.isMesh) {
+          o.frustumCulled = false;
+          if (o.morphTargetDictionary) {
+            if (o.morphTargetDictionary.mouthOpen !== undefined) mouthMeshes.push(o);
+            if (o.morphTargetDictionary.mouthSmile !== undefined) smileMeshes.push(o);
+          }
         }
-      }
-      if (o.name === 'Head' && !head) head = o;
-      if (o.name === 'Neck' && !neck) neck = o;
-    });
-    scene.add(root);
-    if (window.MeherBridge && window.MeherBridge.ready) window.MeherBridge.ready();
-  }, undefined, function (e) {
-    if (window.MeherBridge && window.MeherBridge.failed) window.MeherBridge.failed(String(e));
+        if (o.name === 'Head' && !head) head = o;
+        if (o.name === 'Neck' && !neck) neck = o;
+      });
+      scene.add(root);
+    } catch (e) {
+      fail('model setup: ' + (e && e.message ? e.message : e));
+    }
+  }, function (p) {
+    if (p && p.total && p.loaded >= p.total) bridge('progress', 'loaded');
+  }, function (e) {
+    fail('model load: ' + (e && e.message ? e.message : e));
   });
 
   function animate() {
@@ -72,14 +132,18 @@
     var mouth = state === 'speaking' ? Math.min(1, level * 1.6) : 0;
     var i;
     for (i = 0; i < mouthMeshes.length; i++) {
-      var m = mouthMeshes[i];
-      m.morphTargetInfluences[m.morphTargetDictionary.mouthOpen] = mouth;
+      mouthMeshes[i].morphTargetInfluences[mouthMeshes[i].morphTargetDictionary.mouthOpen] = mouth;
     }
     for (i = 0; i < smileMeshes.length; i++) {
-      var s = smileMeshes[i];
-      s.morphTargetInfluences[s.morphTargetDictionary.mouthSmile] = state === 'speaking' ? 0.15 : 0.35;
+      smileMeshes[i].morphTargetInfluences[smileMeshes[i].morphTargetDictionary.mouthSmile] = state === 'speaking' ? 0.15 : 0.35;
     }
-    renderer.render(scene, camera);
+    try {
+      renderer.render(scene, camera);
+      frames++;
+      if (frames === 3) bridge('frame', 'ok');
+    } catch (e) {
+      fail('render: ' + (e && e.message ? e.message : e));
+    }
   }
   animate();
 
