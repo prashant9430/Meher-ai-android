@@ -1,5 +1,10 @@
 package com.meherai.app
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,33 +59,81 @@ private val tools = listOf(
     ToolEntry("dashboard", "Personal Dashboard", "Aapka poora hisaab", true, Icons.Default.Insights)
 )
 
+private val galleryTints = listOf(
+    Color(0xFF49396D), Color(0xFF28465A), Color(0xFF5B365D), Color(0xFF315346)
+)
+
+/**
+ * Two-column tool gallery from his UI/UX pass, filled with the tools that
+ * actually work in this build.
+ */
 @Composable
 fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
     LazyColumn(
         modifier.fillMaxSize().background(ToolInk).padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(top = 22.dp, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Function", color = ToolGold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("Working tools — sab phone me save, AI wale Groq se.", color = ToolMuted, fontSize = 12.sp)
+            Text("Function Studio", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text("Sab tools phone me hi chalte hain.", color = ToolMuted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
-        }
-        items(tools) { tool ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ToolPanel),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().clickable(enabled = tool.ready) { onOpen(tool.key) }
-            ) {
-                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(tool.icon, null, tint = if (tool.ready) ToolGold else ToolMuted)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(tool.title, color = if (tool.ready) Color.White else ToolMuted, fontWeight = FontWeight.SemiBold)
-                        Text(tool.subtitle, color = ToolMuted, fontSize = 12.sp)
+            Surface(shape = RoundedCornerShape(19.dp), color = Color(0xFF28213C), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = ToolGold, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("Aaj ke kaam", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("To-do se reminder tak, sab yahin.", color = Color(0xFFC5B9D9), fontSize = 10.sp)
                     }
-                    if (tool.ready) Icon(Icons.Default.ChevronRight, null, tint = ToolGold)
                 }
+            }
+        }
+        items(tools.chunked(2).withIndex().toList()) { entry ->
+            val row = entry.index
+            val pair = entry.value
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEachIndexed { col, tool ->
+                    val i = row * 2 + col
+                    val trans = rememberInfiniteTransition(label = "tool$i")
+                    val scale by trans.animateFloat(
+                        1f, 1.012f,
+                        infiniteRepeatable(tween(2200 + i * 60), RepeatMode.Reverse),
+                        label = "toolScale"
+                    )
+                    val tint = galleryTints[i % galleryTints.size]
+                    Surface(
+                        Modifier.weight(1f).height(132.dp)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .clickable { onOpen(tool.key) },
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFF1B2031),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.7f))
+                    ) {
+                        Column(
+                            Modifier.padding(12.dp).fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(
+                                Modifier.size(35.dp).background(tint, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(tool.icon, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    tool.title, color = Color.White, fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1
+                                )
+                                Text(
+                                    tool.subtitle, color = ToolMuted, fontSize = 9.sp,
+                                    maxLines = 2, lineHeight = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

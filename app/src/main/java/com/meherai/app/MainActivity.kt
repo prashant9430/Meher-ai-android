@@ -118,34 +118,7 @@ fun MeherApp(db: MeherDatabase, context: Context) {
         } else Scaffold(
             containerColor = Ink,
             bottomBar = {
-                NavigationBar(containerColor = Panel) {
-                    val tabs = listOf(
-                        Triple("HOME", Icons.Default.Home, "Home"),
-                        Triple("CHAT", Icons.Default.ChatBubbleOutline, "Chat"),
-                        Triple("HISTORY", Icons.Default.History, "History"),
-                        Triple("FUNCTION", Icons.Default.AutoAwesome, "Function"),
-                        Triple("SETTING", Icons.Default.Settings, "Setting")
-                    )
-                    tabs.forEach { (key, icon, label) ->
-                        val isSelected = selected == key
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.16f else 1f,
-                            animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
-                            label = "tabIconScale"
-                        )
-                        NavigationBarItem(
-                            selected = isSelected,
-                            onClick = { selected = key },
-                            icon = { Icon(icon, contentDescription = label, modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }) },
-                            label = { Text(label, fontSize = 10.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Gold, selectedTextColor = Gold,
-                                indicatorColor = Color(0xFF303044),
-                                unselectedIconColor = Muted, unselectedTextColor = Muted
-                            )
-                        )
-                    }
-                }
+                FloatingNavigationBar(selected) { selected = it }
             }
         ) { padding ->
             AnimatedContent(
@@ -260,6 +233,145 @@ private fun CosmicSplashScreen() {
     }
 }
 
+/**
+ * The floating pill navigation from his UI/UX pass (v0.4.0 zip): translucent
+ * bar, gold active tab, spring scale on the selected icon.
+ */
+@Composable
+private fun FloatingNavigationBar(selected: String, onSelect: (String) -> Unit) {
+    val tabs = listOf(
+        Triple("HOME", Icons.Default.Home, "Home"),
+        Triple("CHAT", Icons.Default.ChatBubbleOutline, "Chat"),
+        Triple("HISTORY", Icons.Default.History, "History"),
+        Triple("FUNCTION", Icons.Default.AutoAwesome, "Function"),
+        Triple("SETTING", Icons.Default.Settings, "Setting")
+    )
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(25.dp),
+        color = Color(0xF21A1B2B),
+        border = BorderStroke(1.dp, Color(0x338E69C8)),
+        shadowElevation = 14.dp
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            tabs.forEach { tab ->
+                val key = tab.first
+                val icon = tab.second
+                val label = tab.third
+                val active = selected == key
+                val scale by animateFloatAsState(
+                    if (active) 1.12f else 1f,
+                    spring(dampingRatio = 0.55f),
+                    label = "navScale"
+                )
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelect(key) }.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Box(
+                        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+                            .background(
+                                if (active) Color(0x333F3470) else Color.Transparent,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(horizontal = 13.dp, vertical = 5.dp)
+                    ) {
+                        Icon(icon, label, tint = if (active) Gold else Muted, modifier = Modifier.size(20.dp))
+                    }
+                    Text(
+                        label,
+                        color = if (active) Gold else Muted,
+                        fontSize = 9.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Home hero from his design: gradient card, breathing orb core and one clear
+ * action. The orb is Meher's core, as he described it.
+ */
+@Composable
+private fun HeroOrbCard(openChat: () -> Unit) {
+    val motion = rememberInfiniteTransition(label = "homeOrb")
+    val orbScale by motion.animateFloat(
+        0.96f, 1.045f, infiniteRepeatable(tween(1700), RepeatMode.Reverse), label = "orbScale"
+    )
+    val glow by motion.animateFloat(
+        0.22f, 0.55f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "orbGlow"
+    )
+    Surface(
+        Modifier.fillMaxWidth().height(220.dp),
+        shape = RoundedCornerShape(29.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color(0x668E69C8))
+    ) {
+        Box(
+            Modifier.background(
+                Brush.linearGradient(listOf(Color(0xFF382B59), Color(0xFF171A31), Color(0xFF211A36)))
+            )
+        ) {
+            Box(
+                Modifier.align(Alignment.CenterEnd).size(210.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(0x667F55D9).copy(alpha = glow), Color.Transparent)
+                        ), CircleShape
+                    )
+            )
+            Row(
+                Modifier.fillMaxSize().padding(17.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("YOUR AI COMPANION", color = Color(0xFFD8C9F5), fontSize = 9.sp, letterSpacing = 1.7.sp)
+                    Text("Hello, I'm Meher", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Chat, voice aur roz ke kaam —\nsab ek jagah.", color = Color(0xFFC2B9D5), fontSize = 12.sp, lineHeight = 18.sp)
+                    Button(
+                        onClick = openChat,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text("Talk to Meher", fontSize = 11.sp)
+                        Spacer(Modifier.width(5.dp))
+                        Icon(Icons.Default.ArrowForward, null, Modifier.size(14.dp))
+                    }
+                }
+                Box(
+                    Modifier.size(118.dp).graphicsLayer { scaleX = orbScale; scaleY = orbScale },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.size(116.dp)
+                            .border(1.dp, Color(0x88C29BFF), CircleShape)
+                            .background(Color(0x225F4A9B), CircleShape)
+                    )
+                    Box(
+                        Modifier.size(83.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFB9A0FF), Color(0xFF6546A4), Color(0xFF17152B))
+                                ), CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(36.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomeScreen(
     db: MeherDatabase,
@@ -300,7 +412,7 @@ private fun HomeScreen(
                 }
             }
         }
-        item { HeroCard(openChat) }
+        item { HeroOrbCard(openChat) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 StatCard("Messages", messages.size.toString(), Modifier.weight(1f))
@@ -672,6 +784,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
     val userText by session.userText.collectAsState()
     val modelText by session.modelText.collectAsState()
     val error by session.error.collectAsState()
+    val level by session.level.collectAsState()
     var permissionDenied by remember { mutableStateOf(false) }
     var keyMissing by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
@@ -705,7 +818,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
     ) { granted ->
         if (granted) {
             permissionDenied = false
-            session.connect(settings.geminiKey, settings.voicePrompt(), settings.voiceName)
+            session.connect(settings.geminiKey, settings.voicePrompt(), settings.voiceName, settings.speechLanguageCode())
         } else {
             permissionDenied = true
         }
@@ -724,7 +837,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             val granted = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED
-            if (granted) session.connect(settings.geminiKey, settings.voicePrompt(), settings.voiceName)
+            if (granted) session.connect(settings.geminiKey, settings.voicePrompt(), settings.voiceName, settings.speechLanguageCode())
             else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -744,7 +857,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             when (state) {
                 VoiceSession.State.CONNECTING -> "Meher se connection ban raha hai…"
                 VoiceSession.State.LISTENING -> "Sun rahi hoon… boliye"
-                VoiceSession.State.SPEAKING -> "Meher bol rahi hai…"
+                VoiceSession.State.SPEAKING -> "Meher bol rahi hai — beech me boliye to ruk jayegi"
                 VoiceSession.State.ERROR -> "Kuch galat hua"
                 else -> "Voice chat"
             },
@@ -752,7 +865,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
         )
         if (session.isActive()) {
             Spacer(Modifier.height(6.dp))
-            VoiceWaveform(speaking = state == VoiceSession.State.SPEAKING)
+            VoiceWaveform(speaking = state == VoiceSession.State.SPEAKING, level = level)
         }
         Spacer(Modifier.height(10.dp))
         Box(
@@ -800,12 +913,23 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             Text(it, color = Color(0xFFFFB4B4), fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
         }
+        if (modelText.isNotEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Gold.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Meher", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(3.dp))
+                    Text(modelText, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         if (userText.isNotEmpty()) {
             Text("Aap: $userText", color = Color(0xFFD8CDEB), fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
-        }
-        if (modelText.isNotEmpty()) {
-            Text("Meher: $modelText", color = Color.White, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(10.dp))
@@ -969,7 +1093,7 @@ private fun ThinkingCard(startedAt: Long) {
 }
 
 @Composable
-private fun VoiceWaveform(speaking: Boolean) {
+private fun VoiceWaveform(speaking: Boolean, level: Float = 0f) {
     val motion = rememberInfiniteTransition(label = "wave")
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -977,7 +1101,7 @@ private fun VoiceWaveform(speaking: Boolean) {
         modifier = Modifier.height(30.dp)
     ) {
         repeat(9) { index ->
-            val height by motion.animateFloat(
+            val wave by motion.animateFloat(
                 initialValue = 0.2f, targetValue = 1f,
                 animationSpec = infiniteRepeatable(
                     tween(if (speaking) 300 else 620, delayMillis = index * 55, easing = FastOutSlowInEasing),
@@ -985,6 +1109,8 @@ private fun VoiceWaveform(speaking: Boolean) {
                 ),
                 label = "bar$index"
             )
+            // real loudness pushes the bars up; the animation keeps them alive
+            val height = (0.18f + 0.82f * level) * wave
             Box(
                 Modifier.width(4.dp).height((30 * height).dp)
                     .background(Gold.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
