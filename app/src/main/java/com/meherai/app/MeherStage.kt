@@ -5,12 +5,17 @@ import android.graphics.Color as AndroidColor
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,20 +28,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 
 /**
- * Meher's real-time 3D stage for voice mode.
+ * Meher's stage for voice mode.
  *
- * A glTF character is rendered by three.js inside a WebView (WebGL), framed
- * from the chest up and lit warm. Android pushes her state and the live audio
- * loudness in, so her head moves while she thinks and her mouth opens while
- * she speaks.
- *
- * If WebGL or the model is unavailable, the stage falls back to her portrait
- * instead of showing a black box.
+ * Her portrait is always visible; the live 3D scene (three.js in a WebView)
+ * fades in on top only after it has actually drawn a frame. So the panel is
+ * never empty - not while loading, not if WebGL is missing, not if the model
+ * fails. Any failure shows a short reason that can be copied and sent back.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -45,13 +53,17 @@ fun MeherStage(
     level: Float,
     modifier: Modifier = Modifier
 ) {
-    var failed by remember { mutableStateOf(false) }
-    var ready by remember { mutableStateOf(false) }
+    var frameSeen by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    val clipboard = LocalClipboardManager.current
 
+    // If nothing has drawn by now, stop pretending and show the reason.
     LaunchedEffect(Unit) {
-        delay(9000)
-        if (!ready) failed = true
+        delay(7000)
+        if (!frameSeen && error == null) {
+            error = "3D ne 7 second me koi frame nahi diya (WebGL/WebView issue)"
+        }
     }
 
     Box(
@@ -61,14 +73,30 @@ fun MeherStage(
                 Brush.verticalGradient(
                     listOf(Color(0xFF2A2140), Color(0xFF141626), Color(0xFF0B0D17))
                 )
-            ),
-        contentAlignment = Alignment.Center
+            )
     ) {
-        if (failed) {
-            MeherAvatar(size = 132.dp, state = state)
-        } else {
+        // 1. Portrait backdrop - always there.
+        Image(
+            painter = painterResource(id = R.drawable.meher_splash_girl),
+            contentDescription = "Meher",
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (frameSeen) 0f else 1f }
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.45f to Color.Transparent,
+                    1f to Color(0xE6090B14)
+                )
+            )
+        )
+
+        // 2. Live 3D on top, only once it has really rendered.
+        if (error == null) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = if (frameSeen) 1f else 0f },
                 factory = { context ->
                     WebView(context).apply {
                         setBackgroundColor(AndroidColor.TRANSPARENT)
@@ -77,18 +105,21 @@ fun MeherStage(
                         settings.allowFileAccess = true
                         settings.allowFileAccessFromFileURLs = true
                         settings.allowUniversalAccessFromFileURLs = true
-                        setLayerType(WebView.LAYER_TYPE_HARDWARE, null)
+                        settings.mediaPlaybackRequiresUserGesture = false
                         webViewClient = WebViewClient()
                         addJavascriptInterface(object {
                             @JavascriptInterface
-                            fun ready() {
-                                ready = true
+                            fun frame() {
+                                frameSeen = true
                             }
 
                             @JavascriptInterface
                             fun failed(message: String) {
-                                failed = true
+                                error = message.ifBlank { "3D failed" }
                             }
+
+                            @JavascriptInterface
+                            fun progress(message: String) {}
                         }, "MeherAndroid")
                         loadUrl("file:///android_asset/web/meher.html")
                         webView = this
@@ -115,6 +146,28 @@ fun MeherStage(
                     webView?.destroy()
                     webView = null
                 }
+            }
+        }
+
+        // 3. State label + failure reason, small and copyable.
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            Text(
+                when (state) {
+                    Presence.SPEAKING -> "Meher bol rahi hai"
+                    Presence.LISTENING -> "Sun rahi hoon"
+                    Presence.THINKING -> "Soch rahi hoon"
+                    else -> "Meher"
+                },
+                color = Color(0xFFE8C477), fontSize = 11.sp
+            )
+            error?.let { reason ->
+                Text(
+                    "3D error: $reason (copy ke liye dabaiye)",
+                    color = Color(0xFFFFC9C9), fontSize = 9.sp,
+                    modifier = Modifier.padding(top = 3.dp).clickable {
+                        clipboard.setText(AnnotatedString("Meher 3D error: $reason"))
+                    }
+                )
             }
         }
     }

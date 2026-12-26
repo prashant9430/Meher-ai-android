@@ -132,6 +132,7 @@ fun MeherApp(db: MeherDatabase, context: Context) {
                 when (tab) {
                     "HOME" -> HomeScreen(db, Modifier.padding(padding), { selected = "CHAT" }, { selected = "FUNCTION" }, settings.hasGroqKey())
                     "CHAT" -> ChatScreen(dao, engine, settings, Modifier.padding(padding), { selected = "SETTING" })
+                    "VOICE" -> VoiceScreen(dao, settings, Modifier.padding(padding))
                     "HISTORY" -> HistoryScreen(dao, Modifier.padding(padding))
                     "FUNCTION" -> FunctionScreen(db, writer, Modifier.padding(padding))
                     else -> SettingsScreen(context, settings, engine, dao, Modifier.padding(padding))
@@ -242,6 +243,7 @@ private fun FloatingNavigationBar(selected: String, onSelect: (String) -> Unit) 
     val tabs = listOf(
         Triple("HOME", Icons.Default.Home, "Home"),
         Triple("CHAT", Icons.Default.ChatBubbleOutline, "Chat"),
+        Triple("VOICE", Icons.Default.Mic, "Voice"),
         Triple("HISTORY", Icons.Default.History, "History"),
         Triple("FUNCTION", Icons.Default.AutoAwesome, "Function"),
         Triple("SETTING", Icons.Default.Settings, "Setting")
@@ -567,7 +569,6 @@ private fun ChatScreen(
     var draft by remember { mutableStateOf("") }
     var showClearDialog by remember { mutableStateOf(false) }
     var copiedNotice by remember { mutableStateOf(false) }
-    var showVoice by remember { mutableStateOf(false) }
     var think by remember { mutableStateOf(false) }
     var thinkingStart by remember { mutableLongStateOf(0L) }
     val clipboard = LocalClipboardManager.current
@@ -610,16 +611,9 @@ private fun ChatScreen(
                 Text("Meher Chat", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 12.sp)
             }
-            IconButton(onClick = { showVoice = !showVoice }) {
-                Icon(if (showVoice) Icons.Default.Close else Icons.Default.Mic, "Voice chat", tint = if (showVoice) Gold else Muted)
-            }
             IconButton(onClick = { showClearDialog = true }) {
                 Icon(Icons.Default.DeleteOutline, "Clear chat", tint = Muted)
             }
-        }
-        if (showVoice) {
-            VoicePanel(dao, settings, Modifier.weight(1f))
-            return@Column
         }
         Spacer(Modifier.height(10.dp))
         if (messages.isEmpty() && !sending) {
@@ -723,12 +717,6 @@ private fun ChatScreen(
                     selectedLeadingIconColor = Gold
                 )
             )
-            AssistChip(
-                onClick = { showVoice = true },
-                label = { Text("Voice", fontSize = 11.sp) },
-                leadingIcon = { Icon(Icons.Default.Mic, null, modifier = Modifier.size(14.dp)) },
-                colors = AssistChipDefaults.assistChipColors(containerColor = Panel, labelColor = Muted, leadingIconContentColor = Muted)
-            )
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
             OutlinedTextField(
@@ -773,6 +761,21 @@ private fun ChatScreen(
             },
             containerColor = Panel
         )
+    }
+}
+
+/**
+ * Voice is its own place: full screen, her stage, the mic and a transcript.
+ * Chat stays plain text, as he asked.
+ */
+@Composable
+private fun VoiceScreen(dao: ChatMessageDao, settings: MeherSettings, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().background(Ink).padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(16.dp))
+        Text("Meher Voice", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Boliye — wo sunti hai, jawab bolti hai, aur beech me ruk jaati hai.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        VoicePanel(dao, settings, Modifier.weight(1f))
     }
 }
 
@@ -1383,141 +1386,6 @@ private fun AssistantSettings(prefs: android.content.SharedPreferences) {
         Text(
             "Ye preferences is phone me save hoti hain aur agle reply se hi lagti hain. Groq key Settings > Connections me chahiye.",
             color = Muted, fontSize = 11.sp
-        )
-    }
-}
-
-@Composable
-private fun ConnectionsSettings(engine: ChatEngine, settings: MeherSettings) {
-    var groqKey by remember { mutableStateOf(settings.groqKey) }
-    var geminiKey by remember { mutableStateOf(settings.geminiKey) }
-    var model by remember { mutableStateOf(settings.groqModel) }
-    var revealKey by remember { mutableStateOf(false) }
-    var testing by remember { mutableStateOf(false) }
-    var modelMenu by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var statusOk by remember { mutableStateOf(true) }
-    val scope = rememberCoroutineScope()
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InfoCard("Groq · Text chat", "Free Groq key se Meher ke text jawab chalte hain.")
-
-        OutlinedTextField(
-            value = groqKey,
-            onValueChange = { groqKey = it; status = "" },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Groq API key") },
-            singleLine = true,
-            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            trailingIcon = {
-                IconButton(onClick = { revealKey = !revealKey }) {
-                    Icon(
-                        if (revealKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = "Show or hide key",
-                        tint = Muted
-                    )
-                }
-            }
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = {
-                    settings.groqKey = groqKey
-                    groqKey = settings.groqKey
-                    statusOk = settings.hasGroqKey()
-                    status = if (settings.hasGroqKey()) "Key save ho gayi. Ab Chat tab me baat karein."
-                    else "Key khali hai."
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
-            ) { Text("Save key") }
-
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        testing = true
-                        val result = engine.testConnection(groqKey)
-                        statusOk = result.contains("theek hai")
-                        status = result
-                        testing = false
-                    }
-                },
-                enabled = !testing
-            ) {
-                if (testing) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Gold, strokeWidth = 2.dp)
-                } else {
-                    Text("Test connection", color = Color.White)
-                }
-            }
-        }
-
-        Text("Model", color = Gold, fontWeight = FontWeight.SemiBold)
-        Box {
-            OutlinedButton(onClick = { modelMenu = true }) {
-                Text(model, color = Color.White, fontSize = 12.sp)
-                Icon(Icons.Default.ArrowDropDown, null, tint = Gold)
-            }
-            DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
-                MeherSettings.GROQ_MODELS.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option, fontSize = 13.sp) },
-                        onClick = {
-                            model = option
-                            settings.groqModel = option
-                            modelMenu = false
-                            statusOk = true
-                            status = "Model set: $option"
-                        }
-                    )
-                }
-            }
-        }
-
-        if (status.isNotBlank()) {
-            Text(status, color = if (statusOk) Gold else Color(0xFFFFB4B4), fontSize = 12.sp)
-        }
-
-        Spacer(Modifier.height(4.dp))
-        InfoCard("Gemini · Voice", "Voice baat ke liye Gemini key. Voice agle phase me chalu hoga.")
-        OutlinedTextField(
-            value = geminiKey,
-            onValueChange = { geminiKey = it; status = "" },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Gemini API key") },
-            singleLine = true,
-            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    settings.geminiKey = geminiKey
-                    geminiKey = settings.geminiKey
-                    statusOk = true
-                    status = "Gemini key save ho gayi."
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
-            ) { Text("Save Gemini key") }
-            OutlinedButton(onClick = {
-                settings.groqKey = ""
-                settings.geminiKey = ""
-                groqKey = ""
-                geminiKey = ""
-                statusOk = true
-                status = "Dono keys is phone se hata di gayi."
-            }) { Text("Clear keys", color = Color.White) }
-        }
-
-        Text(
-            "Keys sirf is phone me save hoti hain aur repo me kabhi nahi jaati. Groq free key console.groq.com se, Gemini free key aistudio.google.com se milti hai.",
-            color = Muted, fontSize = 11.sp
-        )
-        Text(
-            if (settings.hasGroqKey()) "Status: Groq connected" else "Status: Groq not connected",
-            color = if (settings.hasGroqKey()) Gold else Muted,
-            fontWeight = FontWeight.SemiBold
         )
     }
 }
