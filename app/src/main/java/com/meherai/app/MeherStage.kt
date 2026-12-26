@@ -158,7 +158,7 @@ fun MeherStage(
                     Presence.THINKING -> "Soch rahi hoon"
                     else -> "Meher"
                 },
-                color = Color(0xFFE8C477), fontSize = 11.sp
+                color = Color(0xFFE9C77E), fontSize = 11.sp
             )
             error?.let { reason ->
                 Text(

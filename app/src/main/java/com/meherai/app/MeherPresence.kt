@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 /** What Meher is doing right now. Drives her avatar's motion. */
 enum class Presence { IDLE, THINKING, SPEAKING, LISTENING }
 
-private val PresenceGold = Color(0xFFE8C477)
+private val PresenceGold = Color(0xFFE9C77E)
 
 /**
  * Haptics that match the moment: a soft tick for small confirmations, a firm

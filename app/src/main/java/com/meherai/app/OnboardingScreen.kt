@@ -49,10 +49,10 @@ import com.meherai.app.ai.ChatEngine
 import com.meherai.app.settings.MeherSettings
 import kotlinx.coroutines.launch
 
-private val OnbGold = Color(0xFFE8C477)
-private val OnbInk = Color(0xFF090B14)
-private val OnbMuted = Color(0xFFAAB1C4)
-private val OnbPanel = Color(0xFF151A2A)
+private val OnbGold = Color(0xFFE9C77E)
+private val OnbInk = Color(0xFF140812)
+private val OnbMuted = Color(0xFFC9A9B8)
+private val OnbPanel = Color(0xFF2A1220)
 
 /**
  * First run, three steps: meet Meher, paste the free Groq key, test the

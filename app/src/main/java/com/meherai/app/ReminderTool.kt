@@ -39,10 +39,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val RemInk = Color(0xFF090B14)
-private val RemPanel = Color(0xFF151A2A)
-private val RemGold = Color(0xFFE8C477)
-private val RemMuted = Color(0xFFAAB1C4)
+private val RemInk = Color(0xFF140812)
+private val RemPanel = Color(0xFF2A1220)
+private val RemGold = Color(0xFFE9C77E)
+private val RemMuted = Color(0xFFC9A9B8)
 
 /**
  * Alarm plumbing for reminders. Uses an inexact one-minute window alarm so no
@@ -198,7 +198,7 @@ fun ReminderTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () ->
 
         Card(
             colors = CardDefaults.cardColors(containerColor = RemPanel),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth().clickable { pickDateTime(context, at) { at = it; status = "" } }
         ) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -305,7 +305,7 @@ private fun QuickChip(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun ReminderRow(reminder: Reminder, done: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = RemPanel), shape = RoundedCornerShape(14.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = RemPanel), shape = RoundedCornerShape(20.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (done) Icons.Default.CheckCircle else Icons.Default.NotificationsActive,

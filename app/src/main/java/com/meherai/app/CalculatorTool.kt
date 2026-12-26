@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private val CalcInk = Color(0xFF090B14)
-private val CalcPanel = Color(0xFF151A2A)
-private val CalcGold = Color(0xFFE8C477)
-private val CalcMuted = Color(0xFFAAB1C4)
+private val CalcInk = Color(0xFF140812)
+private val CalcPanel = Color(0xFF2A1220)
+private val CalcGold = Color(0xFFE9C77E)
+private val CalcMuted = Color(0xFFC9A9B8)
 
 /**
  * A real calculator: it parses the expression properly (precedence, brackets,
@@ -165,7 +165,7 @@ fun CalculatorTool(modifier: Modifier = Modifier, onBack: () -> Unit) {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = CalcPanel),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.End) {
@@ -225,7 +225,7 @@ fun CalculatorTool(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             containerColor = if (isAction) CalcGold else CalcPanel,
                             contentColor = if (isAction) CalcInk else Color.White
                         ),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(20.dp),
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.weight(1f).height(58.dp)
                     ) {
