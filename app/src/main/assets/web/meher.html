@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+  html,body{margin:0;padding:0;height:100%;background:transparent;overflow:hidden}
+  #stage{position:absolute;inset:0}
+  #glow{position:absolute;left:50%;bottom:-12%;width:86vw;height:38vw;transform:translateX(-50%);
+        background:radial-gradient(ellipse at center, rgba(232,196,119,.32), rgba(232,196,119,0) 70%);pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="glow"></div>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>
