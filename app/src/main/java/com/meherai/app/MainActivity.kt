@@ -59,6 +59,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,10 +77,10 @@ import com.meherai.app.settings.MeherSettings
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
-private val Ink = Color(0xFF140812)
-private val Panel = Color(0xFF2A1220)
-private val Gold = Color(0xFFE9C77E)
-private val Muted = Color(0xFFC9A9B8)
+private val Ink = Color(0xFF0B0616)
+private val Panel = Color(0xFF231038)
+private val Gold = Color(0xFFF1CB7B)
+private val Muted = Color(0xFFB9A5D4)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -196,7 +197,7 @@ private fun CosmicSplashScreen() {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("MEHER AI", color = Gold, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
                 Spacer(Modifier.height(6.dp))
-                Text("ADVANCED AI ASSISTANT", color = Color(0xFFD8CDEB), fontSize = 10.sp, letterSpacing = 2.2.sp)
+                Text("ADVANCED AI ASSISTANT", color = Color(0xFFDCD0F0), fontSize = 10.sp, letterSpacing = 2.2.sp)
                 Spacer(Modifier.height(13.dp))
                 Box(Modifier.width(92.dp).height(2.dp).background(
                     Brush.horizontalGradient(listOf(Color.Transparent, Gold, Color(0xFF9A62FF), Color.Transparent)), RoundedCornerShape(50)
@@ -221,24 +222,24 @@ private fun CosmicSplashScreen() {
                 Spacer(Modifier.height(25.dp))
                 Text("Meher AI", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(5.dp))
-                Text("Chat · Voice · Tools, ready in a moment.", color = Color(0xFFBDB5D0), fontSize = 13.sp)
+                Text("Chat · Voice · Tools, ready in a moment.", color = Color(0xFFC2B4DA), fontSize = 13.sp)
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp), color = Gold, strokeWidth = 2.5.dp,
-                        trackColor = Color(0xFF38294F)
+                        trackColor = Color(0xFF33215A)
                     )
                     Text("Starting Meher…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.height(17.dp))
-                Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFF332447))) {
+                Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2B1B4A))) {
                     Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight()
                         .background(Brush.horizontalGradient(listOf(Gold, Color(0xFFFFDCA0), Color(0xFF9C62FF))), RoundedCornerShape(50)))
                 }
                 Spacer(Modifier.height(17.dp))
-                Text("CHAT  •  VOICE  •  TOOLS  •  CREATE", color = Color(0xFF9E93B7), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                Text("CHAT  •  VOICE  •  TOOLS  •  CREATE", color = Color(0xFF9C8FB8), fontSize = 9.sp, letterSpacing = 1.5.sp)
             }
         }
     }
@@ -327,7 +328,7 @@ private fun HeroOrbCard(openChat: () -> Unit) {
     ) {
         Box(
             Modifier.background(
-                Brush.linearGradient(listOf(Color(0xFF382B59), Color(0xFF171A31), Color(0xFF211A36)))
+                Brush.linearGradient(listOf(Color(0xFF3A2263), Color(0xFF1B1035), Color(0xFF241041)))
             )
         ) {
             Box(
@@ -345,7 +346,7 @@ private fun HeroOrbCard(openChat: () -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("YOUR AI COMPANION", color = Color(0xFFD8C9F5), fontSize = 9.sp, letterSpacing = 1.7.sp)
                     Text("Hello, I'm Meher", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Chat, voice aur roz ke kaam —\nsab ek jagah.", color = Color(0xFFC2B9D5), fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Chat, voice aur roz ke kaam —\nsab ek jagah.", color = Color(0xFFC6B6DF), fontSize = 12.sp, lineHeight = 18.sp)
                     Button(
                         onClick = openChat,
                         shape = RoundedCornerShape(20.dp),
@@ -363,8 +364,8 @@ private fun HeroOrbCard(openChat: () -> Unit) {
                 ) {
                     Box(
                         Modifier.size(116.dp)
-                            .border(1.dp, Color(0x88C29BFF), CircleShape)
-                            .background(Color(0x225F4A9B), CircleShape)
+                            .border(1.4.dp, Brush.linearGradient(listOf(Gold, Color(0xFFB06BFF), Gold)), CircleShape)
+                            .background(Color(0x226C3FB0), CircleShape)
                     )
                     Box(
                         Modifier.size(83.dp)
@@ -398,18 +399,44 @@ private fun HomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF1E0C18), Ink, Ink)))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF2A1149), Color(0xFF170A2B), Ink, Ink)
+                )
+            )
             .padding(horizontal = 20.dp),
         contentPadding = PaddingValues(top = 26.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column {
-                Text("MEHER AI", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("Advanced AI assistant", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(9.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape)
+                        .border(1.5.dp, Brush.linearGradient(listOf(Gold, Color(0xFFB06BFF))), CircleShape)
+                        .background(Color(0xFF231038), CircleShape)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.meher_splash_girl),
+                        contentDescription = "Meher",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("MEHER AI", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                    Spacer(Modifier.height(3.dp))
+                    Text("Advanced AI assistant", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "A Friend · A Guide · A Dream Companion",
+                        color = Color(0xFFE9C98C), fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium, fontStyle = FontStyle.Italic, letterSpacing = 0.3.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(11.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(7.dp).background(
                             if (aiConnected) Color(0xFF4ADE80) else Color(0xFFF59E0B), CircleShape
@@ -421,7 +448,6 @@ private fun HomeScreen(
                         else "Groq key chahiye — Settings > Connections",
                         color = Muted, fontSize = 11.sp
                     )
-                }
             }
         }
         item { HeroOrbCard(openChat) }
@@ -523,10 +549,16 @@ private fun HeroCard(openChat: () -> Unit) {
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Panel),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x2EF1CB7B)),
         shape = RoundedCornerShape(24.dp)
     ) {
-        Column(Modifier.padding(vertical = 14.dp, horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.background(
+                Brush.verticalGradient(listOf(Color(0xFF2E1A4D), Color(0xFF1E0F35)))
+            ).padding(vertical = 14.dp, horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(value, color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(label, color = Muted, fontSize = 10.sp)
         }
@@ -539,10 +571,15 @@ private fun ToolTileRow(tiles: List<Triple<String, androidx.compose.ui.graphics.
         tiles.forEach { (title, icon, onClick) ->
             Card(
                 modifier = Modifier.weight(1f).clickable { onClick() },
-                colors = CardDefaults.cardColors(containerColor = Panel),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x267C5BC0)),
                 shape = RoundedCornerShape(24.dp)
             ) {
-                Column(Modifier.padding(14.dp)) {
+                Column(
+                    Modifier.background(
+                        Brush.verticalGradient(listOf(Color(0xFF2A1746), Color(0xFF1B0E30)))
+                    ).padding(14.dp)
+                ) {
                     Icon(icon, null, tint = Gold, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(10.dp))
                     Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -618,14 +655,27 @@ private fun ChatScreen(
 
     Column(
         modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF24101D), Ink, Ink)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1A0B2E), Ink, Ink)))
             .padding(horizontal = 16.dp).imePadding()
     ) {
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape)
+                    .border(1.5.dp, Brush.linearGradient(listOf(Gold, Color(0xFFB06BFF))), CircleShape)
+                    .background(Color(0xFF231038), CircleShape)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.meher_splash_girl),
+                    contentDescription = "Meher",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text("Meher Chat", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 12.sp)
+                Text("Meher AI", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Groq AI se juda hua. Baatein is phone me hi save hoti hain.", color = Muted, fontSize = 11.sp)
             }
             IconButton(onClick = openHistory) {
                 Icon(Icons.Default.History, "History", tint = Muted)
@@ -697,7 +747,7 @@ private fun ChatScreen(
         val currentError = error
         if (currentError != null) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2028)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF35182E)),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
             ) {
@@ -791,12 +841,17 @@ private fun ChatScreen(
 private fun VoiceScreen(dao: ChatMessageDao, settings: MeherSettings, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF2E1424), Ink, Ink)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF22103A), Ink, Ink)))
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(16.dp))
         Text("Meher Voice", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Boliye — wo sunti hai, jawab bolti hai, aur beech me ruk jaati hai.", color = Muted, fontSize = 12.sp)
+        Text(
+            "SPEAK · LISTEN · FEEL",
+            color = Color(0xFFE9C98C), fontSize = 9.5.sp,
+            fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp
+        )
+        Text("Boliye, wo sunti hai aur jawab bolti hai.", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         VoicePanel(dao, settings, Modifier.weight(1f))
     }
@@ -977,7 +1032,7 @@ private fun VoicePanel(dao: ChatMessageDao, settings: MeherSettings, modifier: M
             Spacer(Modifier.height(8.dp))
         }
         if (userText.isNotEmpty()) {
-            Text("Aap: $userText", color = Color(0xFFD8CDEB), fontSize = 12.sp,
+            Text("Aap: $userText", color = Color(0xFFDCD0F0), fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(10.dp))
@@ -1001,7 +1056,7 @@ private fun MessageBubble(message: ChatMessage, onCopy: () -> Unit = {}) {
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
     ) {
         Surface(
-            color = if (isUser) Color(0xFF4A2338) else Color(0xFF33182A),
+            color = if (isUser) Color(0xFF3B2058) else Color(0xFF2B1442),
             shape = shape,
             border = if (isUser) null else BorderStroke(1.dp, Gold.copy(alpha = 0.22f)),
             modifier = Modifier.widthIn(max = 300.dp).clickable { onCopy() }
@@ -1177,7 +1232,7 @@ private fun MessageList(messages: List<ChatMessage>, modifier: Modifier = Modifi
             items(messages, key = { it.id }) { message ->
                 val isUser = message.sender == "user"
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
-                    Surface(color = if (isUser) Color(0xFF4A2338) else Panel,
+                    Surface(color = if (isUser) Color(0xFF3B2058) else Panel,
                         shape = RoundedCornerShape(24.dp), modifier = Modifier.widthIn(max = 300.dp)) {
                         Column(Modifier.padding(12.dp)) {
                             Text(message.text, color = Color.White)
@@ -1258,7 +1313,38 @@ private fun SettingsScreen(context: Context, settings: MeherSettings, engine: Ch
             item {
                 Text("Settings", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text("Make Meher feel and work the way you prefer.", color = Muted, fontSize = 13.sp)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(22.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337C5BC0)),
+                    modifier = Modifier.fillMaxWidth().clickable { section = "Your Profile" }
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(48.dp).clip(CircleShape)
+                                .border(1.5.dp, Brush.linearGradient(listOf(Gold, Color(0xFFB06BFF))), CircleShape)
+                                .background(Color(0xFF2B1442), CircleShape)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.meher_splash_girl),
+                                contentDescription = "Profile",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Your Profile", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                prefs.getString("profile_name", "").orEmpty().ifBlank { "Prashant Pandey" },
+                                color = Muted, fontSize = 12.sp
+                            )
+                        }
+                        Text("Edit", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
             }
             items(sections) { (name, desc) ->
                 var shown by remember { mutableStateOf(false) }
@@ -1433,7 +1519,7 @@ private fun ChatsMemorySettings(dao: ChatMessageDao) {
         )
         Button(
             onClick = { confirm = true },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2028), contentColor = Color.White)
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF35182E), contentColor = Color.White)
         ) { Text("Saari chat history clear karein") }
     }
 
@@ -1558,7 +1644,7 @@ private fun AppSettings(context: Context, settings: MeherSettings, dao: ChatMess
         InfoCard("Assistant", "${settings.assistantName} · ${settings.assistantMode}")
         Button(
             onClick = { confirm = true },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2028), contentColor = Color.White)
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF35182E), contentColor = Color.White)
         ) { Text("Saara local data mitao") }
         if (status.isNotBlank()) Text(status, color = Gold, fontSize = 12.sp)
         Text("Isse chat history, notes, tasks, moods aur reminders sab mit jayenge. Settings aur API key rahengi.", color = Muted, fontSize = 11.sp)
