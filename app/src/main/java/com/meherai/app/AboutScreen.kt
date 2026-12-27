@@ -42,10 +42,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val AboutGold = Color(0xFFE9C77E)
-private val AboutInk = Color(0xFF140812)
-private val AboutPanel = Color(0xFF2A1220)
-private val AboutMuted = Color(0xFFC9A9B8)
+private val AboutGold = Color(0xFFF1CB7B)
+private val AboutInk = Color(0xFF0B0616)
+private val AboutPanel = Color(0xFF231038)
+private val AboutMuted = Color(0xFFB9A5D4)
 
 /**
  * About the Creator. The copy is his, word for word; this file only lays it out
@@ -56,7 +56,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(
         modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF2E1424), AboutInk, AboutInk)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF22103A), AboutInk, AboutInk)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp)
     ) {
@@ -102,7 +102,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 "Prashant Kumar Pandey is a technology enthusiast, aspiring developer, and the creator of Meher AI. " +
                     "Passionate about Artificial Intelligence, Android development, and innovation, he envisioned " +
                     "Meher AI as a smart, personal AI companion designed to make everyday life easier, smarter, and more creative.",
-                color = Color(0xFFE8D5DE), fontSize = 13.sp, lineHeight = 21.sp
+                color = Color(0xFFE9DCF7), fontSize = 13.sp, lineHeight = 21.sp
             )
         }
 
@@ -147,7 +147,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 fun CreatorCreditRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF2A1220)).clickable(onClick = onClick).padding(10.dp),
+            .background(Color(0xFF231038)).clickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
