@@ -52,10 +52,10 @@ import com.meherai.app.ai.GeminiKeyTest
 import com.meherai.app.settings.MeherSettings
 import kotlinx.coroutines.launch
 
-private val ConGold = Color(0xFFF1CB7B)
-private val ConInk = Color(0xFF0B0616)
-private val ConPanel = Color(0xFF231038)
-private val ConMuted = Color(0xFFB9A5D4)
+private val ConGold = Color(0xFFFFD96A)
+private val ConInk = Color(0xFF080611)
+private val ConPanel = Color(0xFF1C1232)
+private val ConMuted = Color(0xFFC9BDEB)
 
 /**
  * Both keys, same pattern, in one place: what it is for, where to get it,
@@ -210,7 +210,7 @@ private fun KeyCard(
             Text(getKeyUrl, color = ConMuted, fontSize = 9.sp)
 
             steps.forEachIndexed { index, step ->
-                Text("${index + 1}. $step", color = Color(0xFFDCD0F0), fontSize = 11.sp, lineHeight = 16.sp)
+                Text("${index + 1}. $step", color = Color(0xFFD8CDEB), fontSize = 11.sp, lineHeight = 16.sp)
             }
 
             OutlinedTextField(

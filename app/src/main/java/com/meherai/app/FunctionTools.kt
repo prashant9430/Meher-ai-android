@@ -33,10 +33,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val ToolInk = Color(0xFF0B0616)
-private val ToolPanel = Color(0xFF231038)
-private val ToolGold = Color(0xFFF1CB7B)
-private val ToolMuted = Color(0xFFB9A5D4)
+private val ToolInk = Color(0xFF080611)
+private val ToolPanel = Color(0xFF1C1232)
+private val ToolGold = Color(0xFFFFD96A)
+private val ToolMuted = Color(0xFFC9BDEB)
 
 private data class ToolEntry(
     val key: String,
@@ -60,7 +60,7 @@ private val tools = listOf(
 )
 
 private val galleryTints = listOf(
-    Color(0xFF4B2E7A), Color(0xFF28465A), Color(0xFF5B365D), Color(0xFF315346)
+    Color(0xFF49396D), Color(0xFF28465A), Color(0xFF5B365D), Color(0xFF315346)
 )
 
 /**
@@ -76,83 +76,15 @@ fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
     ) {
         item {
             Text("Function Studio", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text("Create · Plan · Explore", color = ToolGold, fontSize = 10.sp, letterSpacing = 2.sp)
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color.Transparent,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33F1CB7B)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    Modifier.background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(Color(0xFF3A2263), Color(0xFF22103A))
-                        )
-                    )
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Unlock Your Creativity\nwith Meher AI",
-                                color = Color.White, fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp, lineHeight = 19.sp
-                            )
-                            Spacer(Modifier.height(9.dp))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = ToolGold,
-                                modifier = Modifier.clickable { onOpen("story") }
-                            ) {
-                                Row(
-                                    Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Explore", color = Color(0xFF1A0B2E), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF1A0B2E), modifier = Modifier.size(13.dp))
-                                }
-                            }
-                        }
-                        // little robot mascot, drawn from shapes
-                        Box(Modifier.size(74.dp), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    Modifier.size(4.dp).background(ToolGold, RoundedCornerShape(50))
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Box(
-                                    Modifier.size(width = 52.dp, height = 44.dp)
-                                        .background(
-                                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                                listOf(Color(0xFFEDE3FF), Color(0xFFB9A0FF))
-                                            ), RoundedCornerShape(14.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                        Box(Modifier.size(7.dp).background(Color(0xFF3A2263), androidx.compose.foundation.shape.CircleShape))
-                                        Box(Modifier.size(7.dp).background(Color(0xFF3A2263), androidx.compose.foundation.shape.CircleShape))
-                                    }
-                                }
-                                Spacer(Modifier.height(3.dp))
-                                Box(
-                                    Modifier.size(width = 38.dp, height = 20.dp)
-                                        .background(Color(0xFF8E69C8), RoundedCornerShape(8.dp))
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Surface(shape = RoundedCornerShape(19.dp), color = Color(0xFF2A1746), modifier = Modifier.fillMaxWidth()) {
+            Text("Sab tools phone me hi chalte hain.", color = ToolMuted, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Surface(shape = RoundedCornerShape(19.dp), color = Color(0xFF28213C), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.AutoAwesome, null, tint = ToolGold, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Aaj ke kaam", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text("To-do se reminder tak, sab yahin.", color = Color(0xFFCBB9E6), fontSize = 10.sp)
+                        Text("To-do se reminder tak, sab yahin.", color = Color(0xFFC5B9D9), fontSize = 10.sp)
                     }
                 }
             }
@@ -175,7 +107,7 @@ fun ToolList(modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .clickable { onOpen(tool.key) },
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF2B1442),
+                        color = Color(0xFF281747),
                         border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.7f))
                     ) {
                         Column(
@@ -390,7 +322,7 @@ fun NotesTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Un
                                     Icon(Icons.Default.DeleteOutline, "Delete", tint = ToolMuted)
                                 }
                             }
-                            Text(note.body, color = Color(0xFFDCD0F0), fontSize = 13.sp)
+                            Text(note.body, color = Color(0xFFD8CDEB), fontSize = 13.sp)
                             Text(dayLabel(note.createdAt), color = ToolMuted, fontSize = 10.sp)
                         }
                     }
@@ -456,7 +388,7 @@ fun MoodTool(db: MeherDatabase, modifier: Modifier = Modifier, onBack: () -> Uni
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(entry.mood, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                if (entry.note.isNotBlank()) Text(entry.note, color = Color(0xFFDCD0F0), fontSize = 13.sp)
+                                if (entry.note.isNotBlank()) Text(entry.note, color = Color(0xFFD8CDEB), fontSize = 13.sp)
                                 Text(dayLabel(entry.createdAt), color = ToolMuted, fontSize = 10.sp)
                             }
                             IconButton(onClick = { scope.launch { db.moodDao().delete(entry.id) } }) {
