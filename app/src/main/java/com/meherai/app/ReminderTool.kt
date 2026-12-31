@@ -39,10 +39,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val RemInk = Color(0xFF0B0616)
-private val RemPanel = Color(0xFF231038)
-private val RemGold = Color(0xFFF1CB7B)
-private val RemMuted = Color(0xFFB9A5D4)
+private val RemInk = Color(0xFF140812)
+private val RemPanel = Color(0xFF2A1220)
+private val RemGold = Color(0xFFFF79B8)
+private val RemMuted = Color(0xFFC9A9B8)
 
 /**
  * Alarm plumbing for reminders. Uses an inexact one-minute window alarm so no
