@@ -75,7 +75,7 @@ fun MeherStage(
             .clip(RoundedCornerShape(26.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF2A2140), Color(0xFF141626), Color(0xFF0B0D17))
+                    listOf(Color(0xFF3A1730), Color(0xFF191020), Color(0xFF0B0D17))
                 )
             )
     ) {
@@ -171,7 +171,7 @@ fun MeherStage(
                     Presence.THINKING -> "Soch rahi hoon"
                     else -> "Meher"
                 },
-                color = Color(0xFFE9C77E), fontSize = 11.sp
+                color = Color(0xFFFF79B8), fontSize = 11.sp
             )
             error?.let { reason ->
                 Text(
